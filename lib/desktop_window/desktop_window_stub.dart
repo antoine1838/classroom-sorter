@@ -9,6 +9,9 @@ Future<Rect> Function()? debugWindowBoundsOverride;
 @visibleForTesting
 Future<void> Function()? debugWindowDestroyOverride;
 
+@visibleForTesting
+Duration debugCloseStepTimeout = const Duration(seconds: 5);
+
 Future<void> configureDesktopWindowAtStartup() async {}
 
 mixin DesktopWindowAppState<T extends StatefulWidget> on State<T> {
