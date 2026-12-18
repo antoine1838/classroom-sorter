@@ -21,6 +21,13 @@ Future<Rect> Function()? debugWindowBoundsOverride;
 @visibleForTesting
 Future<void> Function()? debugWindowDestroyOverride;
 
+/// Délai maximal accordé à chaque étape de sauvegarde avant fermeture : une
+/// écriture bloquée ne doit pas empêcher de fermer la fenêtre.
+const _kCloseStepTimeout = Duration(seconds: 5);
+
+@visibleForTesting
+Duration debugCloseStepTimeout = _kCloseStepTimeout;
+
 Future<void> configureDesktopWindowAtStartup() async {
   if (!isDesktopNativeApp) return;
   await windowManager.ensureInitialized();
@@ -108,21 +115,32 @@ class _DesktopWindowPersistenceListener with WindowListener {
       _save,
       'pendant la sauvegarde de la fenêtre avant fermeture',
     );
-    await (debugWindowDestroyOverride ?? windowManager.destroy)();
+    try {
+      await (debugWindowDestroyOverride ?? windowManager.destroy)();
+    } catch (error, stackTrace) {
+      // La fenêtre est toujours ouverte : on autorise un nouveau clic sur le
+      // bouton de fermeture au lieu de l'ignorer pour toujours.
+      _closing = false;
+      _report(error, stackTrace, 'pendant la fermeture de la fenêtre');
+    }
   }
 
   Future<void> _attempt(Future<void> Function() action, String context) async {
     try {
-      await action();
+      await action().timeout(debugCloseStepTimeout);
     } catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'Plan de classe',
-          context: ErrorDescription(context),
-        ),
-      );
+      _report(error, stackTrace, context);
     }
+  }
+
+  void _report(Object error, StackTrace stackTrace, String context) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'Plan de classe',
+        context: ErrorDescription(context),
+      ),
+    );
   }
 }
