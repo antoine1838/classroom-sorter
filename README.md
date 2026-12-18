@@ -213,15 +213,18 @@ GitHub ne couvre que les fichiers Actions/C++ (Dart non supporté) — SonarClou
 comble ce trou côté Dart.
 
 Les contrôles de pull request utilisent Flutter 3.50.3, épinglé pour garantir
-des résultats reproductibles. Chaque lundi, le workflow
+des résultats reproductibles. La version est écrite à un seul endroit,
+`environment.flutter` de [pubspec.yaml](pubspec.yaml) : tous les workflows la
+lisent (`flutter-version-file`, clés de cache Windows comprises).
+
+Chaque lundi, le workflow
 [`flutter-stable.yml`](.github/workflows/flutter-stable.yml) vérifie analyse,
 tests et builds Web/Windows avec le dernier Flutter stable : il signale qu'une
 mise à niveau du SDK doit être évaluée sans rendre les validations courantes
 instables. Le workflow
 [`toolchain-drift.yml`](.github/workflows/toolchain-drift.yml) échoue, lui, si
-cette version épinglée (répétée dans plusieurs workflows) est incohérente ou en
-retard sur la dernière stable : il faut alors la relever partout, ainsi que les
-clés de cache Windows de `ci.yml`.
+cette version épinglée est réécrite en dur dans un workflow ou en retard sur la
+dernière stable : il faut alors relever `environment.flutter` du pubspec.
 
 Toutes les actions GitHub des workflows sont épinglées par SHA de commit
 (`uses: owner/action@<sha> # vX.Y.Z`, vérifié par

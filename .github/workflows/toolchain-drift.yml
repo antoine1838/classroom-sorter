@@ -78,23 +78,26 @@ jobs:
             exit 1
           fi
 
-      # La version de Flutter est épinglée à plusieurs endroits (ci.yml,
-      # release.yml, sonarcloud.yml, clés de cache Windows). On vérifie à la fois
-      # qu'ils sont cohérents entre eux et qu'ils ne sont pas en retard sur la
-      # dernière stable.
+      # La version de Flutter est épinglée à un seul endroit : environment.flutter
+      # du pubspec.yaml, lu par tous les workflows (flutter-version-file). On
+      # vérifie qu'aucun workflow ne la réépingle en dur et qu'elle n'est pas en
+      # retard sur la dernière stable.
       - name: Comparer la version de Flutter épinglée
         run: |
           # L'action n'expose pas la version installée en sortie (seulement en
           # mode print-only) : on la lit auprès de Flutter lui-même.
           STABLE=$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; s = sys.stdin.read(); print(json.loads(s[s.index("{"):])["frameworkVersion"])')
-          pins=$(grep -rhoP '(?<=flutter-version: )[0-9]+\.[0-9]+\.[0-9]+|(?<=stable-)[0-9]+\.[0-9]+\.[0-9]+(?=-x64)|(?<=flutter-sdk-windows-d-)[0-9]+\.[0-9]+\.[0-9]+' .github/workflows | sort -u)
-          pinned=$(echo "$pins" | head -1)
+          pinned=$(awk '$1 == "flutter:" { print $2; exit }' pubspec.yaml | tr -d '\r')
+          # Une version écrite en dur dans un workflow contournerait le pubspec.
+          hardcoded=$(grep -rnE 'flutter-version: *[0-9]|stable-[0-9]+\.[0-9]+\.[0-9]|flutter-sdk-windows-d-[0-9]' .github/workflows || true)
 
-          echo "Flutter : épinglé=$(echo $pins | tr '\n' ' ')  stable=$STABLE"
+          echo "Flutter : épinglé=$pinned  stable=$STABLE"
 
           problem=""
-          if [ "$(echo "$pins" | wc -l)" -ne 1 ]; then
-            problem="Versions de Flutter incohérentes dans les workflows : $(echo $pins | tr '\n' ' ')"
+          if [ -z "$pinned" ]; then
+            problem="environment.flutter introuvable dans pubspec.yaml"
+          elif [ -n "$hardcoded" ]; then
+            problem="Version de Flutter écrite en dur dans un workflow (utiliser flutter-version-file) : $hardcoded"
           elif [ "$pinned" != "$STABLE" ]; then
             problem="Flutter épinglé ($pinned) en retard sur la dernière stable ($STABLE)"
           fi
@@ -105,11 +108,11 @@ jobs:
               echo ""
               echo "$problem"
               echo ""
-              echo "| Épinglé dans les workflows | Dernière stable |"
+              echo "| Épinglé dans le pubspec | Dernière stable |"
               echo "|---|---|"
-              echo "| $(echo $pins | tr '\n' ' ') | $STABLE |"
+              echo "| $pinned | $STABLE |"
               echo ""
-              echo "Mettre à jour flutter-version, les clés de cache Windows de ci.yml et le README."
+              echo "Mettre à jour environment.flutter dans pubspec.yaml (et le README)."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::error title=Dérive de la version de Flutter::$problem"
             exit 1
