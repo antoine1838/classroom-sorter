@@ -58,6 +58,7 @@ Future<void> _onDesktop(
     debugDefaultTargetPlatformOverride = null;
     debugWindowBoundsOverride = null;
     debugWindowDestroyOverride = null;
+    debugCloseStepTimeout = const Duration(seconds: 5);
   }
 }
 
@@ -166,6 +167,93 @@ void main() {
 
       expect(destroyed, isTrue);
       expect(repository.savedClassNames, ['6ème A']);
+    }),
+  );
+
+  testWidgets(
+    'une sauvegarde bloquée n\'empêche pas de fermer la fenêtre',
+    (tester) => _onDesktop(tester, () async {
+      // allowSave n'est jamais complété : l'écriture ne se termine pas.
+      final repository = _BlockingRepository();
+      final state = AppState(repository: repository);
+      await tester.runAsync(state.init);
+      addTearDown(state.dispose);
+
+      final reportedErrors = <FlutterErrorDetails>[];
+      final previousErrorHandler = FlutterError.onError;
+      final destroyCalled = Completer<void>();
+      debugCloseStepTimeout = const Duration(milliseconds: 50);
+      debugWindowBoundsOverride = () async =>
+          const Rect.fromLTWH(10, 20, 900, 600);
+      debugWindowDestroyOverride = () async => destroyCalled.complete();
+      FlutterError.onError = reportedErrors.add;
+      try {
+        await tester.pumpWidget(ClassroomSortApp(debugState: state));
+        await tester.pump();
+
+        state.addClass('6ème A');
+        await tester.runAsync(() => repository.saveStarted.future);
+
+        windowManager.listeners.single.onWindowClose();
+        // Le délai tourne dans la zone de temps simulé du test : on avance
+        // l'horloge au-delà de debugCloseStepTimeout (une fois par étape).
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => destroyCalled.future);
+
+        expect(destroyCalled.isCompleted, isTrue);
+        expect(reportedErrors.map((e) => e.exception), [
+          isA<TimeoutException>(),
+        ]);
+      } finally {
+        FlutterError.onError = previousErrorHandler;
+      }
+    }),
+  );
+
+  testWidgets(
+    'si la destruction échoue, un nouveau clic sur fermer réessaie',
+    (tester) => _onDesktop(tester, () async {
+      final state = AppState(repository: Repository());
+      await tester.runAsync(state.init);
+      addTearDown(state.dispose);
+
+      final reportedErrors = <FlutterErrorDetails>[];
+      final previousErrorHandler = FlutterError.onError;
+      var attempts = 0;
+      var failFirst = true;
+      final secondAttempt = Completer<void>();
+      final firstFailed = Completer<void>();
+      debugWindowBoundsOverride = () async =>
+          const Rect.fromLTWH(10, 20, 900, 600);
+      debugWindowDestroyOverride = () async {
+        attempts++;
+        if (failFirst) {
+          failFirst = false;
+          firstFailed.complete();
+          throw StateError('destruction impossible');
+        }
+        secondAttempt.complete();
+      };
+      FlutterError.onError = reportedErrors.add;
+      try {
+        await tester.pumpWidget(ClassroomSortApp(debugState: state));
+        await tester.pump();
+
+        final listener = windowManager.listeners.single;
+        listener.onWindowClose();
+        await tester.runAsync(() => firstFailed.future);
+        // Laisse le listener traiter l'erreur avant le second clic.
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+
+        listener.onWindowClose();
+        await tester.runAsync(() => secondAttempt.future);
+
+        expect(attempts, 2);
+        expect(reportedErrors.map((e) => e.exception), [isA<StateError>()]);
+      } finally {
+        FlutterError.onError = previousErrorHandler;
+      }
     }),
   );
 
