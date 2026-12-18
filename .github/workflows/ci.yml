@@ -227,7 +227,7 @@ jobs:
   # d'attente) : sur une PR, le build iOS ne tourne que si elle touche ce qui
   # peut le casser. Les push sur main le lancent toujours. Un job ignoré compte
   # comme réussi pour le check obligatoire `build-ios`.
-  ios-concerne:
+  ios-changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -266,8 +266,8 @@ jobs:
           fi
 
   build-ios:
-    needs: [ format, analyze, test, ios-concerne ]
-    if: needs.ios-concerne.outputs.build == 'true'
+    needs: [ format, analyze, test, ios-changes ]
+    if: needs.ios-changes.outputs.build == 'true'
     # iOS ne se compile que sur macOS. Build NON SIGNÉ (--no-codesign) : il valide
     # que le code iOS compile ; le .app n'est pas installable sur un iPhone.
     runs-on: macos-latest
