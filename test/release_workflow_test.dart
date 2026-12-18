@@ -132,11 +132,11 @@ void main() {
 
   test('le build iOS ne tourne sur une PR que si elle concerne iOS', () {
     final jobs = jobBlocks(ciWorkflow);
-    final detect = jobs['ios-concerne']!;
+    final detect = jobs['ios-changes']!;
     final ios = jobs['build-ios']!;
 
-    expect(ios, contains('needs: [ format, analyze, test, ios-concerne ]'));
-    expect(ios, contains("needs.ios-concerne.outputs.build == 'true'"));
+    expect(ios, contains('needs: [ format, analyze, test, ios-changes ]'));
+    expect(ios, contains("needs.ios-changes.outputs.build == 'true'"));
     expect(detect, contains('ubuntu-latest'));
     expect(detect, contains('fetch-depth: 0'));
     // Un push sur main lance toujours le build iOS.
