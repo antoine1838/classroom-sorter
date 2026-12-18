@@ -219,8 +219,51 @@ jobs:
           path: build/app/outputs/flutter-apk/classroom-sorter-${{ env.APK_LABEL }}.apk
           if-no-files-found: error
 
+  # Les runners macOS sont rares et parfois longs à obtenir (plusieurs minutes
+  # d'attente) : sur une PR, le build iOS ne tourne que si elle touche ce qui
+  # peut le casser. Les push sur main le lancent toujours. Un job ignoré compte
+  # comme réussi pour le check obligatoire `build-ios`.
+  ios-concerne:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.detect.outputs.build }}
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Détecter les changements qui concernent iOS
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "Push sur main : le build iOS est toujours lancé."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # ios/, les dépendances (plugins natifs) et cette CI elle-même.
+          matched=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" |
+            grep -E '^(ios/|pubspec\.yaml$|pubspec\.lock$|\.github/workflows/ci\.yml$)' || true)
+
+          if [ -n "$matched" ]; then
+            echo "Fichiers qui concernent iOS :"
+            echo "$matched"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Aucun fichier qui concerne iOS : build iOS ignoré."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-ios:
-    needs: [ format, analyze, test ]
+    needs: [ format, analyze, test, ios-concerne ]
+    if: needs.ios-concerne.outputs.build == 'true'
     # iOS ne se compile que sur macOS. Build NON SIGNÉ (--no-codesign) : il valide
     # que le code iOS compile ; le .app n'est pas installable sur un iPhone.
     runs-on: macos-latest
