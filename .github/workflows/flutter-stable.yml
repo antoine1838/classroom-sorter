@@ -48,34 +48,52 @@ jobs:
               package for package in packages
               if version(package, "current") != version(package, "latest")
           ]
-          
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("## Dépendances Pub obsolètes\n\n")
-              summary.write(
-                  "Rapport informatif : Dependabot reste chargé de créer les PR de mise à jour.\n\n"
-              )
-              if not outdated:
-                  summary.write("Toutes les dépendances sont à jour.\n")
-              else:
-                  summary.write(
-                      "| Dépendance | Type | Actuelle | Compatible | Dernière | Statut |\n"
+
+          report_lines = [
+              "## Dépendances Pub obsolètes",
+              "",
+              "Rapport informatif : Dependabot reste chargé de créer les PR de mise à jour.",
+              "",
+          ]
+          if not outdated:
+              report_lines.append("Toutes les dépendances sont à jour.")
+          else:
+              report_lines += [
+                  "| Dépendance | Type | Actuelle | Compatible | Dernière | Statut |",
+                  "| --- | --- | ---: | ---: | ---: | --- |",
+              ]
+              for package in outdated:
+                  current = version(package, "current")
+                  upgradable = version(package, "upgradable")
+                  resolvable = version(package, "resolvable")
+                  latest = version(package, "latest")
+                  if current != upgradable:
+                      status = "Mise à jour compatible"
+                  elif current != resolvable:
+                      status = "Modification de contrainte requise"
+                  else:
+                      status = "Bloquée par une dépendance parente ou le SDK"
+                  report_lines.append(
+                      f"| `{package['package']}` | {package['kind']} | "
+                      f"{current} | {upgradable} | {latest} | {status} |"
                   )
-                  summary.write("| --- | --- | ---: | ---: | ---: | --- |\n")
-                  for package in outdated:
-                      current = version(package, "current")
-                      upgradable = version(package, "upgradable")
-                      resolvable = version(package, "resolvable")
-                      latest = version(package, "latest")
-                      if current != upgradable:
-                          status = "Mise à jour compatible"
-                      elif current != resolvable:
-                          status = "Modification de contrainte requise"
-                      else:
-                          status = "Bloquée par une dépendance parente ou le SDK"
-                      summary.write(
-                          f"| `{package['package']}` | {package['kind']} | "
-                          f"{current} | {upgradable} | {latest} | {status} |\n"
+                  # Une dépendance directe verrouillée sur une version plus
+                  # ancienne qu'une version compatible est signalée par une
+                  # annotation : visible dans l'interface et lisible avec
+                  # `gh api`, pas seulement dans le résumé du job.
+                  if package["kind"] != "transitive" and current != upgradable:
+                      print(
+                          f"::warning title=Dépendance Pub en retard::"
+                          f"{package['package']} {current} -> {upgradable} "
+                          "(version compatible disponible)"
                       )
+
+          report = "\n".join(report_lines) + "\n"
+          # Même rapport dans le journal du job (lisible avec `gh run view --log`)
+          # et dans le résumé.
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(report)
           PY
 
       # Le format est contrôlé avec le SDK épinglé dans ci.yml : une évolution
