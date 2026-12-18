@@ -124,9 +124,30 @@ void main() {
       expect(jobs, contains(job));
       expect(
         jobs[job],
-        contains('needs: [ format, analyze, test ]'),
+        contains('needs: [ format, analyze, test'),
         reason: '$job doit attendre format, analyze et test',
       );
+    }
+  });
+
+  test('le build iOS ne tourne sur une PR que si elle concerne iOS', () {
+    final jobs = jobBlocks(ciWorkflow);
+    final detect = jobs['ios-concerne']!;
+    final ios = jobs['build-ios']!;
+
+    expect(ios, contains('needs: [ format, analyze, test, ios-concerne ]'));
+    expect(ios, contains("needs.ios-concerne.outputs.build == 'true'"));
+    expect(detect, contains('ubuntu-latest'));
+    expect(detect, contains('fetch-depth: 0'));
+    // Un push sur main lance toujours le build iOS.
+    expect(detect, contains(r'"$EVENT" != "pull_request"'));
+    for (final path in [
+      'ios/',
+      r'pubspec\.yaml$',
+      r'pubspec\.lock$',
+      r'\.github/workflows/ci\.yml$',
+    ]) {
+      expect(detect, contains(path), reason: '$path déclenche le build iOS');
     }
   });
 
