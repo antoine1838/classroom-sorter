@@ -6,6 +6,9 @@ name: Dérive toolchain Android
 # à la place que le repo reste aligné sur ce que le Flutter stable du moment
 # recommande, en comparant à un projet généré à la volée (source de vérité
 # publique, plutôt que de lire les constantes internes de flutter_tools).
+#
+# Il vérifie aussi que la version de Flutter épinglée dans les workflows est
+# cohérente partout et à jour par rapport à la dernière stable.
 
 on:
   schedule:
@@ -72,5 +75,42 @@ jobs:
               echo ""
               echo "Mettre à jour android/settings.gradle.kts et android/gradle/wrapper/gradle-wrapper.properties."
             } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      # La version de Flutter est épinglée à plusieurs endroits (ci.yml,
+      # release.yml, sonarcloud.yml, clés de cache Windows). On vérifie à la fois
+      # qu'ils sont cohérents entre eux et qu'ils ne sont pas en retard sur la
+      # dernière stable.
+      - name: Comparer la version de Flutter épinglée
+        run: |
+          # L'action n'expose pas la version installée en sortie (seulement en
+          # mode print-only) : on la lit auprès de Flutter lui-même.
+          STABLE=$(flutter --version --machine 2>/dev/null | python3 -c 'import json, sys; s = sys.stdin.read(); print(json.loads(s[s.index("{"):])["frameworkVersion"])')
+          pins=$(grep -rhoP '(?<=flutter-version: )[0-9]+\.[0-9]+\.[0-9]+|(?<=stable-)[0-9]+\.[0-9]+\.[0-9]+(?=-x64)|(?<=flutter-sdk-windows-d-)[0-9]+\.[0-9]+\.[0-9]+' .github/workflows | sort -u)
+          pinned=$(echo "$pins" | head -1)
+
+          echo "Flutter : épinglé=$(echo $pins | tr '\n' ' ')  stable=$STABLE"
+
+          problem=""
+          if [ "$(echo "$pins" | wc -l)" -ne 1 ]; then
+            problem="Versions de Flutter incohérentes dans les workflows : $(echo $pins | tr '\n' ' ')"
+          elif [ "$pinned" != "$STABLE" ]; then
+            problem="Flutter épinglé ($pinned) en retard sur la dernière stable ($STABLE)"
+          fi
+
+          if [ -n "$problem" ]; then
+            {
+              echo "## Dérive de la version de Flutter détectée"
+              echo ""
+              echo "$problem"
+              echo ""
+              echo "| Épinglé dans les workflows | Dernière stable |"
+              echo "|---|---|"
+              echo "| $(echo $pins | tr '\n' ' ') | $STABLE |"
+              echo ""
+              echo "Mettre à jour flutter-version, les clés de cache Windows de ci.yml et le README."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error title=Dérive de la version de Flutter::$problem"
             exit 1
           fi
