@@ -151,6 +151,37 @@ void main() {
     }
   });
 
+  test('la version de Flutter vient uniquement du pubspec', () {
+    expect(
+      RegExp(r'^  flutter: \d+\.\d+\.\d+$', multiLine: true).hasMatch(pubspec),
+      isTrue,
+      reason: 'environment.flutter doit être une version exacte (sans ^)',
+    );
+    final hardcoded = RegExp(
+      r'flutter-version: *\d|stable-\d+\.\d+\.\d|flutter-sdk-windows-d-\d',
+    );
+    for (final name in workflowNames()) {
+      final workflow = readWorkflow(name);
+      expect(
+        hardcoded.hasMatch(workflow),
+        isFalse,
+        reason: '$name ne doit pas réécrire la version de Flutter en dur',
+      );
+    }
+    // Les workflows qui épinglent Flutter lisent le pubspec ; flutter-stable
+    // teste volontairement le canal stable.
+    for (final name in ['ci.yml', 'release.yml', 'sonarcloud.yml']) {
+      expect(
+        readWorkflow(name),
+        contains('flutter-version-file: pubspec.yaml'),
+      );
+    }
+    expect(
+      readWorkflow('ci.yml'),
+      contains(r'flutter-sdk-windows-d-${{ env.FLUTTER_VERSION }}'),
+    );
+  });
+
   test('la CI lance flutter test dans son propre job', () {
     expect(jobBlocks(ciWorkflow)['test'], contains('run: flutter test'));
   });

@@ -20,6 +20,10 @@ version: 1.13.2+122
 
 environment:
   sdk: ^3.13.0
+  # Version de Flutter épinglée : source unique, lue par la CI, release.yml,
+  # sonarcloud.yml et toolchain-drift.yml (flutter-version-file). Version exacte
+  # (pas de ^) : pub get refuse un autre SDK.
+  flutter: 3.50.3
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions

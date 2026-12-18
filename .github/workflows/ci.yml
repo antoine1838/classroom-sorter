@@ -27,7 +27,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -46,7 +46,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -71,7 +71,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -104,7 +104,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -128,14 +128,18 @@ jobs:
       - name: Checkout du code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Lire la version de Flutter du pubspec
+        shell: bash
+        run: echo "FLUTTER_VERSION=$(awk '$1 == "flutter:" { print $2; exit }' pubspec.yaml | tr -d '\r')" >> "$GITHUB_ENV"
+
       # SDK sur D: et caches SDK/pub distincts : mesuré ≈ 40 s plus rapide que
       # `cache: true` sur C:\hostedtoolcache (restauration du SDK de 1,8 Go).
-      # La clé du SDK porte la version de Flutter : la changer avec elle.
+      # La clé du SDK porte la version de Flutter (lue dans le pubspec).
       - name: Restaurer le SDK Flutter
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: D:/flutter/stable-3.50.3-x64
-          key: flutter-sdk-windows-d-3.50.3
+          path: D:/flutter/stable-${{ env.FLUTTER_VERSION }}-x64
+          key: flutter-sdk-windows-d-${{ env.FLUTTER_VERSION }}
 
       - name: Restaurer le cache pub
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -146,9 +150,9 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: false
-          cache-path: D:/flutter/stable-3.50.3-x64
+          cache-path: D:/flutter/stable-${{ env.FLUTTER_VERSION }}-x64
 
       - name: Récupérer les dépendances
         run: flutter pub get
@@ -195,7 +199,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -287,7 +291,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Récupérer les dépendances
@@ -337,7 +341,7 @@ jobs:
       - name: Installer Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          flutter-version: 3.50.3
+          flutter-version-file: pubspec.yaml
           cache: true
 
       - name: Préparer la référence
