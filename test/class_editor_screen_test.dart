@@ -1462,6 +1462,8 @@ void main() {
       await t.tap(find.byIcon(Icons.more_vert));
       await t.pumpAndSettle();
       await t.tap(find.text('Exporter en PDF'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Exporter'));
       // La mise en page du PDF s'exécute hors du temps simulé : on laisse
       // s'écouler le vrai temps jusqu'au partage.
       await t.runAsync(() async {
@@ -1496,6 +1498,8 @@ void main() {
       await t.tap(find.byIcon(Icons.more_vert));
       await t.pumpAndSettle();
       await t.tap(find.text('Exporter en PDF'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Exporter'));
       // Même attente en temps réel que pour l'export réussi : le PDF se
       // construit hors du temps simulé avant d'atteindre le canal.
       await t.runAsync(() async {

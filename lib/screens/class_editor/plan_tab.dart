@@ -392,10 +392,13 @@ class _PlanTabState extends State<_PlanTab> with AutomaticKeepAliveClientMixin {
   Future<void> _exportPdf() async {
     final l10n = _l10n(context);
     final messenger = ScaffoldMessenger.of(context);
+    final includeDetails = await askPdfDetails(context, l10n);
+    if (includeDetails == null || !mounted) return;
     try {
       await PlanPdfService().export(
         cls,
         l10n: l10n,
+        includeDetails: includeDetails,
         genderPalette: widget.state.genderColorPalette,
       );
     } catch (_) {

@@ -22,6 +22,7 @@ import '../models/rule.dart';
 import '../models/saved_room.dart';
 import '../models/student.dart';
 import '../tutorial/tutorial_guide.dart';
+import '../widgets/pdf_export_dialog.dart';
 import '../widgets/plan_viewport.dart';
 import '../widgets/room_thumbnail.dart';
 import '../widgets/seat_grid.dart';

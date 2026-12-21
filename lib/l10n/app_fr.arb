@@ -355,6 +355,8 @@
   "deleteArchiveDescription": "Cette version du plan sera définitivement supprimée.",
   "viewArchive": "Voir l’archive",
   "exportPdf": "Exporter en PDF",
+  "pdfIncludeDetails": "Inclure les attributs et le genre des élèves",
+  "pdfExportAction": "Exporter",
   "pdfFreeSeat": "Libre",
   "pdfFrontOfRoom": "DEVANT / TABLEAU",
   "exportPlanFile": "Exporter la classe",

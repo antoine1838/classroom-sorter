@@ -35,6 +35,7 @@ class _SeatCellStyle {
     required this.rowHeight,
     required this.cellWidth,
     required this.measure,
+    required this.includeDetails,
   });
 
   final GenderColorPalette genderPalette;
@@ -42,6 +43,7 @@ class _SeatCellStyle {
   final double rowHeight;
   final double cellWidth;
   final PdfTextMeasure measure;
+  final bool includeDetails;
 }
 
 class PlanPdfService {
@@ -187,10 +189,13 @@ class PlanPdfService {
   }
 
   /// Les libellés viennent de [l10n] : le PDF suit la langue de l'appelant.
+  /// Sans [includeDetails], seuls les noms sont imprimés : ni attributs, ni
+  /// liseré de genre.
   Future<Uint8List> build(
     ClassGroup classGroup, {
     required AppLocalizations l10n,
     GenderColorPalette genderPalette = GenderColorPalette.tealCorail,
+    bool includeDetails = false,
   }) async {
     final document = pw.Document();
     final regular = pw.Font.ttf(
@@ -232,6 +237,7 @@ class PlanPdfService {
                   final font = regular.getFont(context);
                   final style = _SeatCellStyle(
                     genderPalette: genderPalette,
+                    includeDetails: includeDetails,
                     l10n: l10n,
                     rowHeight: rowHeight,
                     cellWidth: cellWidth,
@@ -269,11 +275,13 @@ class PlanPdfService {
     ClassGroup classGroup, {
     required AppLocalizations l10n,
     GenderColorPalette genderPalette = GenderColorPalette.tealCorail,
+    bool includeDetails = false,
   }) async {
     final bytes = await build(
       classGroup,
       l10n: l10n,
       genderPalette: genderPalette,
+      includeDetails: includeDetails,
     );
     await _sharePdf(bytes, '${_safeFilename(classGroup.name)}.pdf');
   }
@@ -307,7 +315,9 @@ class PlanPdfService {
       );
     }
 
-    final stripe = _genderColor(student.gender, style.genderPalette);
+    final stripe = style.includeDetails
+        ? _genderColor(student.gender, style.genderPalette)
+        : null;
     final backrest = room.facingOf(row, column);
     // Comme dans la grille interactive, le dossier garde la priorité visuelle
     // sur le liseré. Lorsqu'il est à gauche, on décale ce dernier vers
@@ -316,7 +326,9 @@ class PlanPdfService {
     final padLeft = backrest == Facing.est && stripe != null
         ? _padLeftBackrestEast
         : _padLeft;
-    final details = _attributeDetails(student, l10n);
+    final details = style.includeDetails
+        ? _attributeDetails(student, l10n)
+        : '';
     final text = seatTextLayout(
       name: student.fullName,
       details: details,
@@ -325,7 +337,7 @@ class PlanPdfService {
       padLeft: padLeft,
       measure: style.measure,
     );
-    final showDetails = text.showDetails;
+    final showDetails = style.includeDetails && text.showDetails;
     return pw.Container(
       height: rowHeight,
       child: pw.Stack(
