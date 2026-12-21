@@ -82,8 +82,8 @@ un autre appareil.
   plan sous un nom (« Trimestre 1 »…) — instantané de la salle, des élèves, des
   règles et du plan — d'ouvrir l'**historique** des plans archivés (consulter,
   **restaurer comme nouvelle classe** sans toucher à la classe actuelle,
-  supprimer) et d'**exporter le plan en PDF** (A4 paysage, partage ou
-  impression). Depuis l'accueil, chaque classe a son historique et un bouton
+  supprimer) et d'**exporter le plan en PDF** (A4 paysage, noms seuls par
+  défaut, attributs sur demande ; partage ou impression). Depuis l'accueil, chaque classe a son historique et un bouton
   d'**export** vers un fichier `.planclasse` (JSON) ; le bouton d'**import**, en
   haut, recrée une classe depuis un tel fichier, après avoir retiré ce qui ne
   mène nulle part (place du plan ou règle qui désigne un élève absent, élève

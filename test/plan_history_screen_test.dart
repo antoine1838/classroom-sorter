@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,7 +51,7 @@ Future<AppState> _pump(
       home: PlanHistoryScreen(
         state: state,
         classGroup: cls,
-        exportPdf: exportPdf ?? (_, _, _) async {},
+        exportPdf: exportPdf ?? (_, _, _, {required includeDetails}) async {},
       ),
     ),
   );
@@ -77,12 +78,14 @@ void main() {
     await _pump(
       tester,
       _classWithSnapshots(),
-      exportPdf: (cls, _, _) async => exported = cls,
+      exportPdf: (cls, _, _, {required includeDetails}) async => exported = cls,
     );
 
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Exporter en PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
     await tester.pumpAndSettle();
 
     expect(exported?.name, '6ème B');
@@ -94,25 +97,107 @@ void main() {
     await _pump(
       tester,
       _classWithSnapshots(),
-      exportPdf: (cls, _, _) async => exported = cls,
+      exportPdf: (cls, _, _, {required includeDetails}) async => exported = cls,
     );
 
     await tester.tap(find.text('Matin'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
+    await tester.pumpAndSettle();
 
     expect(exported?.name, '6ème B');
+  });
+
+  testWidgets('sans exporteur injecté, le PDF de l’archive est partagé', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    const channel = MethodChannel('net.nfet.printing');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      calls.add(call.method);
+      return 1;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final cls = _classWithSnapshots();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: appLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PlanHistoryScreen(
+          state: AppState()..classes.add(cls),
+          classGroup: cls,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Matin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
+    // La mise en page du PDF s'exécute hors du temps simulé.
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && calls.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+
+    expect(calls, ['sharePdf']);
+  });
+
+  testWidgets('les attributs ne sont exportés que sur demande', (tester) async {
+    final choices = <bool>[];
+    await _pump(
+      tester,
+      _classWithSnapshots(),
+      exportPdf: (_, _, _, {required includeDetails}) async =>
+          choices.add(includeDetails),
+    );
+    Future<void> open() async {
+      await tester.tap(find.text('Matin'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(choices, isEmpty);
+
+    await open();
+    expect(find.textContaining('personnes autorisées'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
+    await tester.pumpAndSettle();
+
+    await open();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('personnes autorisées'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
+    await tester.pumpAndSettle();
+
+    expect(choices, [false, true]);
   });
 
   testWidgets('dit quand l’export PDF de l’archive échoue', (tester) async {
     await _pump(
       tester,
       _classWithSnapshots(),
-      exportPdf: (_, _, _) async => throw StateError('partage refusé'),
+      exportPdf: (_, _, _, {required includeDetails}) async =>
+          throw StateError('partage refusé'),
     );
 
     await tester.tap(find.byIcon(Icons.more_vert).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Exporter en PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Exporter'));
     await tester.pumpAndSettle();
 
     expect(find.text('L’export a échoué. Réessayez.'), findsOneWidget);

@@ -355,6 +355,8 @@
   "deleteArchiveDescription": "This version of the plan will be permanently deleted.",
   "viewArchive": "View archive",
   "exportPdf": "Export as PDF",
+  "pdfIncludeDetails": "Include student attributes and gender",
+  "pdfExportAction": "Export",
   "pdfFreeSeat": "Free",
   "pdfFrontOfRoom": "FRONT / BOARD",
   "exportPlanFile": "Export class",

@@ -76,6 +76,7 @@ void main() {
           cls,
           l10n: AppLocalizationsFr(),
           genderPalette: palette,
+          includeDetails: true,
         );
         expect(bytes.take(4), orderedEquals(<int>[0x25, 0x50, 0x44, 0x46]));
       }
@@ -89,6 +90,39 @@ void main() {
       expect(filename, '6ème-B.pdf');
     },
   );
+
+  test('par défaut, ni attributs ni genre ne sont imprimés', () async {
+    Future<int> size(Student student, {bool includeDetails = false}) async {
+      final bytes = await PlanPdfService().build(
+        ClassGroup(
+          id: 'c',
+          name: '6ème B',
+          room: Room(rows: 1, cols: 1),
+          students: [student],
+          assignment: {'0,0': 'lea'},
+        ),
+        l10n: AppLocalizationsFr(),
+        includeDetails: includeDetails,
+      );
+      return bytes.length;
+    }
+
+    final neutral = Student(id: 'lea', firstName: 'Léa', gender: Gender.autre);
+    final marked = Student(
+      id: 'lea',
+      firstName: 'Léa',
+      gender: Gender.fille,
+      level: Level.faible,
+      energy: Energy.agite,
+      poorEyesight: true,
+    );
+
+    expect(await size(marked), await size(neutral));
+    expect(
+      await size(marked, includeDetails: true),
+      greaterThan(await size(marked)),
+    );
+  });
 
   group('hauteur des rangs', () {
     // Hauteur du tableau sur une page A4 paysage, mesurée à la mise en page.

@@ -9,12 +9,14 @@ import '../models/classroom.dart';
 import '../models/plan_snapshot.dart';
 import '../models/student.dart';
 import '../services/plan_pdf_service.dart';
+import '../widgets/pdf_export_dialog.dart';
 
 typedef SnapshotPdfExporter = Future<void> Function(
   ClassGroup classGroup,
   GenderColorPalette palette,
-  AppLocalizations l10n,
-);
+  AppLocalizations l10n, {
+  required bool includeDetails,
+});
 
 class PlanHistoryScreen extends StatelessWidget {
   const PlanHistoryScreen({
@@ -111,9 +113,16 @@ class PlanHistoryScreen extends StatelessWidget {
     AppLocalizations l10n,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final includeDetails = await askPdfDetails(context, l10n);
+    if (includeDetails == null) return;
     final preview = snapshot.toClassGroup(id: 'preview', name: classGroup.name);
     try {
-      await exportPdf(preview, state.genderColorPalette, l10n);
+      await exportPdf(
+        preview,
+        state.genderColorPalette,
+        l10n,
+        includeDetails: includeDetails,
+      );
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
     }
@@ -122,11 +131,13 @@ class PlanHistoryScreen extends StatelessWidget {
   static Future<void> _defaultExportPdf(
     ClassGroup classGroup,
     GenderColorPalette genderPalette,
-    AppLocalizations l10n,
-  ) => PlanPdfService().export(
+    AppLocalizations l10n, {
+    required bool includeDetails,
+  }) => PlanPdfService().export(
     classGroup,
     l10n: l10n,
     genderPalette: genderPalette,
+    includeDetails: includeDetails,
   );
 
   Future<void> _restore(BuildContext context, PlanSnapshot snapshot) async {
