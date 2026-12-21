@@ -620,6 +620,29 @@ void main() {
       );
     });
 
+    testWidgets('les îlots ne dépassent jamais la largeur maximale', (t) async {
+      final cls = _cls(rows: 3, cols: 3);
+      await _pump(t, cls);
+
+      await t.tap(find.text('Disposition'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Îlots'));
+      await t.pumpAndSettle();
+      // Bien au-delà du maximum des tables de 4 (7 îlots), puis passage aux
+      // tables de 6 (5 au plus) : le compteur doit suivre.
+      for (var i = 0; i < 8; i++) {
+        await _step(t, 'Nombre d\'îlots par rang', Icons.add);
+      }
+      expect(find.text('7'), findsOneWidget);
+      await t.tap(find.text('Tables de 6'));
+      await t.pumpAndSettle();
+      expect(find.text('5'), findsOneWidget);
+      await t.tap(find.text('Appliquer'));
+      await t.pumpAndSettle();
+
+      expect(cls.room.cols, Room.maxSize);
+    });
+
     testWidgets(
       'le sélecteur de disposition applique plusieurs bandes d\'îlots',
       (t) async {

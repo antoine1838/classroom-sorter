@@ -659,17 +659,26 @@ class _RoomLayoutDialogState extends State<_RoomLayoutDialog> {
                   _choiceWrap<int>(
                     options: [(4, l10n.tablesOf(4)), (6, l10n.tablesOf(6))],
                     selected: _islandSize,
-                    onChanged: (v) => setState(() => _islandSize = v),
+                    onChanged: (v) => setState(() {
+                      _islandSize = v;
+                      _islandCount = _islandCount.clamp(1, maxIslandsPerRow(v));
+                    }),
                   ),
                   const SizedBox(height: 8),
                   _Stepper(
                     label: l10n.islandsPerRow,
                     value: _islandCount,
                     onMinus: () => setState(
-                      () => _islandCount = (_islandCount - 1).clamp(1, 8),
+                      () => _islandCount = (_islandCount - 1).clamp(
+                        1,
+                        maxIslandsPerRow(_islandSize),
+                      ),
                     ),
                     onPlus: () => setState(
-                      () => _islandCount = (_islandCount + 1).clamp(1, 8),
+                      () => _islandCount = (_islandCount + 1).clamp(
+                        1,
+                        maxIslandsPerRow(_islandSize),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

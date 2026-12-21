@@ -62,6 +62,11 @@ Room buildULayout({int armDepth = 3, bool doubleArm = false}) {
   return Room(rows: rows, cols: cols, disabled: disabled, facing: facing);
 }
 
+/// Nombre maximal d'îlots côte à côte : au-delà, la salle dépasserait
+/// [Room.maxSize] colonnes et serait tronquée à la relecture.
+int maxIslandsPerRow(int islandSize) =>
+    Room.maxSize ~/ (islandSize == 6 ? 3 : 2);
+
 /// Salle en îlots : des tables de 4 (2×2) ou 6 (2×3) élèves, alignées en
 /// bandes de deux rangs, séparées par un couloir — de colonne entre deux
 /// îlots d'une même bande, de rang entre deux bandes — donc jamais voisines
@@ -79,6 +84,8 @@ Room buildULayout({int armDepth = 3, bool doubleArm = false}) {
 /// garde un appariement normal face/dos au tableau (nord/sud), entre les
 /// deux colonnes latérales tournées vers elle.
 ///
+/// [islandCount] est borné par [maxIslandsPerRow].
+///
 /// [islandRows] est le nombre de bandes (1 par défaut, une seule rangée
 /// d'îlots) ; chacune ajoute 2 rangs à la salle.
 Room buildIlotsLayout({
@@ -87,7 +94,8 @@ Room buildIlotsLayout({
   int islandRows = 1,
 }) {
   final islandCols = islandSize == 6 ? 3 : 2;
-  final cols = islandCols * islandCount;
+  final count = islandCount.clamp(1, maxIslandsPerRow(islandSize));
+  final cols = islandCols * count;
   final rows = islandRows * 2;
   final facing = <String, Facing>{};
   for (var b = 0; b < islandRows; b++) {
@@ -105,9 +113,7 @@ Room buildIlotsLayout({
       }
     }
   }
-  final colAisles = <int>{
-    for (var i = 1; i < islandCount; i++) i * islandCols - 1,
-  };
+  final colAisles = <int>{for (var i = 1; i < count; i++) i * islandCols - 1};
   final rowAisles = <int>{for (var b = 0; b < islandRows - 1; b++) b * 2 + 1};
   return Room(
     rows: rows,
