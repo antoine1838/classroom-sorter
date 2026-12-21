@@ -201,4 +201,32 @@ void main() {
       expect(room.rowAisles, isEmpty);
     });
   });
+
+  group('Taille maximale', () {
+    test('îlots : le nombre par rangée est borné par la largeur de salle', () {
+      expect(maxIslandsPerRow(4), 7);
+      expect(maxIslandsPerRow(6), 5);
+      expect(buildIlotsLayout(islandSize: 4, islandCount: 8).cols, 14);
+      expect(buildIlotsLayout(islandSize: 6, islandCount: 8).cols, 15);
+    });
+
+    test('aux réglages extrêmes, une salle en îlots survit à la relecture', () {
+      for (final size in [4, 6]) {
+        for (var count = 1; count <= 8; count++) {
+          for (var rows = 1; rows <= 4; rows++) {
+            final room = buildIlotsLayout(
+              islandSize: size,
+              islandCount: count,
+              islandRows: rows,
+            );
+            expect(
+              Room.fromJson(room.toJson()).toJson(),
+              room.toJson(),
+              reason: 'tables de $size, $count par rangée, $rows rangées',
+            );
+          }
+        }
+      }
+    });
+  });
 }
