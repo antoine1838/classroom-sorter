@@ -134,6 +134,7 @@ class AppState extends ChangeNotifier {
       classes = classLoad.data;
       savedRooms = roomLoad.data;
       _setLoadNotice(classLoad, roomLoad);
+      _persistCleanedClasses();
     } catch (_) {
       _setLoadFailed();
     }
@@ -145,6 +146,16 @@ class AppState extends ChangeNotifier {
     }
     loading = false;
     notifyListeners();
+  }
+
+  /// Le nettoyage fait au chargement n'existe qu'en mémoire : sans réécriture,
+  /// le même bandeau reviendrait à chaque lancement tant qu'aucune classe n'est
+  /// modifiée. L'écriture garde les données d'origine dans la copie de
+  /// récupération du dépôt (clé `_corruptKey` du dépôt).
+  void _persistCleanedClasses() {
+    if (loadFailed || loadedClassCleanup.isEmpty) return;
+    _classesDirty = true;
+    _startPersistence();
   }
 
   Future<void> _loadPreferences() async {

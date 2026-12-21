@@ -86,6 +86,30 @@ void main() {
       },
     );
 
+    test('le nettoyage est réécrit : le bandeau ne revient pas au lancement suivant', () async {
+      final original = _classesWithBrokenSnapshots(2);
+      SharedPreferences.setMockInitialValues({_classesKey: original});
+
+      final first = AppState();
+      await first.init();
+      await first.flushPendingSaves();
+      expect(first.persistenceNotices, [PersistenceNotice.classesCleaned]);
+
+      final second = AppState();
+      await second.init();
+
+      expect(second.persistenceNotices, isEmpty);
+      expect(second.loadedClassCleanup.isEmpty, isTrue);
+      expect(second.classes.map((c) => c.name), [
+        '6ème A',
+        'Classe b0',
+        'Classe b1',
+      ]);
+      // Les données d'origine restent récupérables dans la copie dédiée.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('plandeclasse_classes_v1_corrupt'), original);
+    });
+
     test(
       'un stockage illisible ne laisse pas le chargement tourner sans fin',
       () async {
