@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:plandeclasse/data/repository.dart';
 import 'package:plandeclasse/app_state.dart';
 import 'package:plandeclasse/engine/plan_generation.dart';
 import 'package:plandeclasse/engine/seating_engine.dart';
@@ -1856,4 +1857,78 @@ void main() {
       },
     );
   });
+
+  group('Sauvegarde en échec', () {
+    testWidgets('l\'éditeur dit quand rien ne sera enregistré', (t) async {
+      final state = AppState(repository: _UnreadableRepository());
+      await t.runAsync(state.init);
+      addTearDown(state.dispose);
+      final cls = _cls();
+      state.classes = [cls];
+      await t.pumpWidget(
+        MaterialApp(
+          home: ClassEditorScreen(state: state, cls: cls),
+        ),
+      );
+
+      expect(
+        find.text('Rien n’est enregistré pendant cette session'),
+        findsOneWidget,
+      );
+      expect(find.text('Réessayer'), findsNothing);
+    });
+
+    testWidgets('l\'éditeur le signale jusqu\'à la réussite', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = _FailingRepository();
+      final state = AppState(repository: repository);
+      await t.runAsync(state.init);
+      addTearDown(state.dispose);
+      final cls = _cls();
+      state.classes = [cls];
+      await t.pumpWidget(
+        MaterialApp(
+          home: ClassEditorScreen(state: state, cls: cls),
+        ),
+      );
+      expect(find.text('Modifications non enregistrées'), findsNothing);
+
+      state.touch();
+      await t.runAsync(state.flushPendingSaves);
+      await t.pumpAndSettle();
+      expect(find.text('Modifications non enregistrées'), findsOneWidget);
+
+      // Fermer le message d'erreur ne fait pas disparaître l'indicateur.
+      state.dismissPersistenceMessage();
+      await t.pumpAndSettle();
+      expect(find.text('Modifications non enregistrées'), findsOneWidget);
+
+      repository.fail = false;
+      await t.tap(find.text('Réessayer'));
+      // La boucle d'écriture alterne temps simulé et vraies attentes.
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 10));
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      }
+      expect(state.saveFailing, isFalse);
+      await t.pumpAndSettle();
+      expect(find.text('Modifications non enregistrées'), findsNothing);
+    });
+  });
+}
+
+class _FailingRepository extends Repository {
+  bool fail = true;
+
+  @override
+  Future<void> save(List<ClassGroup> classes) async {
+    if (fail) throw StateError('écriture simulée impossible');
+    await super.save(classes);
+  }
+}
+
+class _UnreadableRepository extends Repository {
+  @override
+  Future<RepositoryLoadResult<List<ClassGroup>>>
+  loadClassesWithStatus() async => throw StateError('stockage illisible');
 }

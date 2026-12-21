@@ -33,6 +33,44 @@ class _BlockingRepository extends Repository {
   }
 }
 
+class _FailingRepository extends Repository {
+  @override
+  Future<void> save(List<ClassGroup> classes) async =>
+      throw StateError('écriture simulée impossible');
+}
+
+/// Hôte minimal dont la question de fermeture lève une erreur.
+class _FailingConfirmHost extends StatefulWidget {
+  const _FailingConfirmHost();
+
+  @override
+  State<_FailingConfirmHost> createState() => _FailingConfirmHostState();
+}
+
+class _FailingConfirmHostState extends State<_FailingConfirmHost>
+    with DesktopWindowAppState {
+  @override
+  Repository get desktopWindowRepository => Repository();
+
+  @override
+  void initState() {
+    super.initState();
+    bindDesktopWindowLifecycle(
+      () async {},
+      confirmClose: () => throw StateError('confirmation impossible'),
+    );
+  }
+
+  @override
+  void dispose() {
+    unbindDesktopWindowLifecycle();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
 class _FailingFlushAppState extends AppState {
   @override
   Future<void> flushPendingSaves() async {
@@ -199,6 +237,11 @@ void main() {
         // l'horloge au-delà de debugCloseStepTimeout (une fois par étape).
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(seconds: 1));
+        // L'écriture n'est pas terminée : la fermeture demande confirmation.
+        await tester.tap(find.text('Close anyway'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
         await tester.runAsync(() => destroyCalled.future);
 
         expect(destroyCalled.isCompleted, isTrue);
@@ -311,6 +354,69 @@ void main() {
         width: 0.0,
         height: 0.0,
       ));
+    }),
+  );
+
+  testWidgets(
+    'si la confirmation échoue, la fenêtre se ferme quand même',
+    (tester) => _onDesktop(tester, () async {
+      final reportedErrors = <FlutterErrorDetails>[];
+      final previousErrorHandler = FlutterError.onError;
+      final destroyCalled = Completer<void>();
+      debugWindowBoundsOverride = () async =>
+          const Rect.fromLTWH(10, 20, 900, 600);
+      debugWindowDestroyOverride = () async => destroyCalled.complete();
+      FlutterError.onError = reportedErrors.add;
+      try {
+        await tester.pumpWidget(const _FailingConfirmHost());
+        windowManager.listeners.single.onWindowClose();
+        await tester.runAsync(() => destroyCalled.future);
+
+        expect(reportedErrors.map((e) => e.exception), [isA<StateError>()]);
+      } finally {
+        FlutterError.onError = previousErrorHandler;
+      }
+    }),
+  );
+
+  testWidgets(
+    'après un échec de sauvegarde, fermer demande confirmation',
+    (tester) => _onDesktop(tester, () async {
+      final state = AppState(repository: _FailingRepository());
+      await tester.runAsync(state.init);
+      addTearDown(state.dispose);
+      var destroyed = 0;
+      debugWindowBoundsOverride = () async =>
+          const Rect.fromLTWH(10, 20, 900, 600);
+      debugWindowDestroyOverride = () async => destroyed++;
+
+      await tester.pumpWidget(ClassroomSortApp(debugState: state));
+      await tester.pump();
+      state.addClass('6ème A');
+      await tester.runAsync(state.flushPendingSaves);
+      await tester.pump();
+
+      final listener = windowManager.listeners.single;
+      Future<void> close() async {
+        listener.onWindowClose();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await close();
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(destroyed, 0);
+
+      await close();
+      await tester.tap(find.text('Close anyway'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      expect(destroyed, 1);
     }),
   );
 

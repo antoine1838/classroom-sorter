@@ -11,6 +11,7 @@ import '../models/classroom.dart';
 import '../services/plan_file_service.dart';
 import '../tutorial/tutorial_guide.dart';
 import '../widgets/text_prompt_dialog.dart';
+import '../widgets/unsaved_strip.dart';
 import 'class_editor_screen.dart';
 import 'faq_screen.dart';
 import 'plan_history_screen.dart';
@@ -86,8 +87,14 @@ class HomeScreen extends StatelessWidget {
     }
     final content = _buildClassesContent(context);
     final message = state.persistenceMessage;
+    // Bandeau fermé mais toujours rien d'enregistré : la ligne prend le relais.
     final body = message == null
-        ? content
+        ? Column(
+            children: [
+              UnsavedStrip(state: state, l10n: AppLocalizations.of(context)!),
+              Expanded(child: content),
+            ],
+          )
         : _withPersistenceBanner(
             context,
             content,

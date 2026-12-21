@@ -52,6 +52,7 @@ class _ClassroomSortAppState extends State<ClassroomSortApp>
   late final AppState _state;
   late final bool _ownsState;
   final Repository _windowRepo = Repository();
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Repository get desktopWindowRepository => _windowRepo;
@@ -63,7 +64,33 @@ class _ClassroomSortAppState extends State<ClassroomSortApp>
     _state = widget.debugState ?? AppState();
     WidgetsBinding.instance.addObserver(this);
     if (_ownsState) unawaited(_state.init());
-    bindDesktopWindowLifecycle(_state.flushPendingSaves);
+    bindDesktopWindowLifecycle(
+      _state.flushPendingSaves,
+      confirmClose: _confirmClose,
+    );
+  }
+
+  FutureOr<bool> _confirmClose() {
+    final context = _navigatorKey.currentContext;
+    if (!_state.wouldLoseData || context == null) return true;
+    final l10n = AppLocalizations.of(context)!;
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.unsavedCloseTitle),
+        content: Text(l10n.unsavedCloseBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.closeAnyway),
+          ),
+        ],
+      ),
+    ).then((close) => close ?? false);
   }
 
   @override
@@ -95,6 +122,7 @@ class _ClassroomSortAppState extends State<ClassroomSortApp>
     return ListenableBuilder(
       listenable: _state,
       builder: (context, _) => MaterialApp(
+        navigatorKey: _navigatorKey,
         onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:plandeclasse/data/repository.dart';
@@ -18,7 +20,10 @@ mixin DesktopWindowAppState<T extends StatefulWidget> on State<T> {
   /// Référence au [Repository] pour persister les dimensions de fenêtre.
   Repository get desktopWindowRepository;
 
-  void bindDesktopWindowLifecycle(Future<void> Function() flushPendingSaves) {}
+  void bindDesktopWindowLifecycle(
+    Future<void> Function() flushPendingSaves, {
+    FutureOr<bool> Function()? confirmClose,
+  }) {}
 
   void unbindDesktopWindowLifecycle() {}
 }

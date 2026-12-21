@@ -26,6 +26,7 @@ import '../widgets/plan_viewport.dart';
 import '../widgets/room_thumbnail.dart';
 import '../widgets/seat_grid.dart';
 import '../widgets/text_prompt_dialog.dart';
+import '../widgets/unsaved_strip.dart';
 import 'plan_history_screen.dart';
 import '../services/plan_pdf_service.dart';
 
@@ -383,6 +384,7 @@ class ClassEditorScreen extends StatelessWidget {
                     cls: cls,
                     onRename: () => _rename(context),
                   ),
+                  UnsavedStrip(state: state, l10n: l10n),
                   Material(
                     color: Theme.of(context).colorScheme.surface,
                     child: LayoutBuilder(
