@@ -208,6 +208,33 @@ void main() {
       expect(find.text('Classe de démo'), findsOneWidget);
     });
 
+    for (final (locale, label, demo) in [
+      (const Locale('fr'), 'Créer ma première classe', 'Classe de démo'),
+      (const Locale('en'), 'Create my first class', 'Demo class'),
+    ]) {
+      testWidgets(
+        'sur écran étroit, les boutons de l\'état vide restent sur une ligne '
+        '(${locale.languageCode})',
+        (t) async {
+          await _pump(t, locale: locale);
+          final wide = [
+            t.getSize(find.text(label)).height,
+            t.getSize(find.text(demo)).height,
+          ];
+
+          // La police de test (Ahem) est bien plus large que Roboto : 600 dp y
+          // joue le rôle d'un téléphone étroit. Côte à côte, chaque bouton
+          // aurait moins de place que son libellé.
+          await t.binding.setSurfaceSize(const Size(600, 800));
+          await t.pumpAndSettle();
+
+          expect(t.getSize(find.text(label)).height, wide[0]);
+          expect(t.getSize(find.text(demo)).height, wide[1]);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets('« Créer ma première classe » ouvre la saisie du nom', (
       t,
     ) async {
