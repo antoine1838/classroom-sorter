@@ -564,22 +564,22 @@ class _EmptyState extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
-            Row(
+            // Wrap plutôt que deux boutons côte à côte : sur écran étroit, le
+            // second passe sous le premier au lieu de couper les libellés.
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: onAdd,
-                    icon: const Icon(Icons.add),
-                    label: Text(AppLocalizations.of(context)!.createFirstClass),
-                  ),
+                FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add),
+                  label: Text(AppLocalizations.of(context)!.createFirstClass),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: onAddDemo,
-                    icon: const Icon(Icons.auto_awesome_outlined),
-                    label: Text(AppLocalizations.of(context)!.demoClass),
-                  ),
+                FilledButton.tonalIcon(
+                  onPressed: onAddDemo,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: Text(AppLocalizations.of(context)!.demoClass),
                 ),
               ],
             ),
