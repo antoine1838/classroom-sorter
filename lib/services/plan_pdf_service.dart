@@ -82,29 +82,43 @@ class PlanPdfService {
   /// l'élève : on garde seulement son nom, lisible.
   static const _detailsMinRowHeight = 42.0;
 
+  /// Largeur d'un couloir, entre deux colonnes comme entre deux rangs.
+  static const aisleSize = 10.0;
+
   /// Marge qui absorbe l'arrondi des flottants : sans elle, le dernier rang
   /// dépasse la hauteur disponible de quelques epsilon et le tableau le
   /// supprime en silence.
   static const _layoutSlack = 1.0;
 
-  /// Hauteur de chaque rang pour que [rows] rangs tiennent dans
-  /// [availableHeight] (plafonnée à [_maxRowHeight]).
+  /// Hauteur de chaque rang pour que [rows] rangs et [aisles] couloirs
+  /// tiennent dans [availableHeight] (plafonnée à [_maxRowHeight]).
   @visibleForTesting
-  static double rowHeightFor(double? availableHeight, int rows) {
+  static double rowHeightFor(
+    double? availableHeight,
+    int rows, {
+    int aisles = 0,
+  }) {
     if (availableHeight == null || !availableHeight.isFinite || rows <= 0) {
       return _maxRowHeight;
     }
-    return math.min(_maxRowHeight, (availableHeight - _layoutSlack) / rows);
+    return math.min(
+      _maxRowHeight,
+      (availableHeight - _layoutSlack - aisles * aisleSize) / rows,
+    );
   }
 
-  /// Largeur d'une colonne de la salle ; à défaut de mesure, celle d'une page
-  /// A4 paysage entre ses marges.
+  /// Largeur d'une colonne de la salle, couloirs déduits ; à défaut de mesure,
+  /// celle d'une page A4 paysage entre ses marges.
   @visibleForTesting
-  static double cellWidthFor(double? availableWidth, int cols) {
+  static double cellWidthFor(
+    double? availableWidth,
+    int cols, {
+    int aisles = 0,
+  }) {
     final width = availableWidth != null && availableWidth.isFinite
         ? availableWidth
         : PdfPageFormat.a4.landscape.width - 2 * _pageMargin;
-    return width / math.max(1, cols);
+    return (width - aisles * aisleSize) / math.max(1, cols);
   }
 
   /// Taille du nom : celle par défaut, réduite (jusqu'à [_minNameFontSize])
@@ -274,10 +288,12 @@ class PlanPdfService {
                   final rowHeight = rowHeightFor(
                     constraints?.maxHeight,
                     room.rows,
+                    aisles: room.rowAisles.length,
                   );
                   final cellWidth = cellWidthFor(
                     constraints?.maxWidth,
                     room.cols,
+                    aisles: room.colAisles.length,
                   );
                   final font = regular.getFont(context);
                   final style = _SeatCellStyle(
@@ -291,19 +307,7 @@ class PlanPdfService {
                       lineHeight: font.emptyLineHeight,
                     ),
                   );
-                  return pw.Table(
-                    border: pw.TableBorder.all(color: PdfColors.grey600),
-                    defaultColumnWidth: const pw.FlexColumnWidth(),
-                    children: [
-                      for (var row = room.rows - 1; row >= 0; row--)
-                        pw.TableRow(
-                          children: [
-                            for (var column = 0; column < room.cols; column++)
-                              _seatCell(classGroup, row, column, style),
-                          ],
-                        ),
-                    ],
-                  );
+                  return _seatTable(classGroup, style);
                 },
               ),
             ),
@@ -333,6 +337,52 @@ class PlanPdfService {
 
   static Future<void> _share(Uint8List bytes, String filename) =>
       Printing.sharePdf(bytes: bytes, filename: filename);
+
+  /// La grille de la salle, avec une colonne ou un rang étroit et vide à
+  /// l'emplacement de chaque couloir.
+  pw.Widget _seatTable(ClassGroup classGroup, _SeatCellStyle style) {
+    final room = classGroup.room;
+    // null : un couloir de colonne.
+    final columns = <int?>[
+      for (var column = 0; column < room.cols; column++) ...[
+        column,
+        if (room.colAisles.contains(column)) null,
+      ],
+    ];
+    return pw.Table(
+      border: pw.TableBorder.all(color: PdfColors.grey600),
+      defaultColumnWidth: const pw.FlexColumnWidth(),
+      columnWidths: {
+        for (var i = 0; i < columns.length; i++)
+          if (columns[i] == null) i: const pw.FixedColumnWidth(aisleSize),
+      },
+      children: [
+        // Le devant de la salle (rang 0) est en bas de la page.
+        for (var row = room.rows - 1; row >= 0; row--) ...[
+          _seatRow(classGroup, row, columns, style),
+          if (room.rowAisles.contains(row - 1)) _aisleRow(columns.length),
+        ],
+      ],
+    );
+  }
+
+  pw.TableRow _seatRow(
+    ClassGroup classGroup,
+    int row,
+    List<int?> columns,
+    _SeatCellStyle style,
+  ) => pw.TableRow(
+    children: [
+      for (final column in columns)
+        column == null
+            ? pw.SizedBox()
+            : _seatCell(classGroup, row, column, style),
+    ],
+  );
+
+  pw.TableRow _aisleRow(int length) => pw.TableRow(
+    children: [for (var i = 0; i < length; i++) pw.SizedBox(height: aisleSize)],
+  );
 
   pw.Widget _seatCell(
     ClassGroup classGroup,

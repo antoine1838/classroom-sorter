@@ -124,6 +124,31 @@ void main() {
     );
   });
 
+  test('les couloirs apparaissent dans le PDF', () async {
+    Future<int> size(Set<int> colAisles, Set<int> rowAisles) async {
+      final bytes = await PlanPdfService().build(
+        ClassGroup(
+          id: 'c',
+          name: '6ème B',
+          room: Room(
+            rows: 15,
+            cols: 15,
+            colAisles: colAisles,
+            rowAisles: rowAisles,
+          ),
+        ),
+        l10n: AppLocalizationsFr(),
+      );
+      return bytes.length;
+    }
+
+    final every = {for (var i = 0; i < 14; i++) i};
+    final plain = await size({}, {});
+
+    expect(await size(every, {}), isNot(plain));
+    expect(await size({}, every), isNot(plain));
+  });
+
   group('hauteur des rangs', () {
     // Hauteur du tableau sur une page A4 paysage, mesurée à la mise en page.
     const available = 476.96759055118105;
@@ -151,6 +176,12 @@ void main() {
         expect(height, lessThanOrEqualTo(120), reason: '$rows rangs');
         expect(height * rows, lessThan(available), reason: '$rows rangs');
       }
+    });
+
+    test('les couloirs sont déduits de la place des cases', () {
+      final height = PlanPdfService.rowHeightFor(available, 15, aisles: 14);
+      expect(height * 15 + 14 * PlanPdfService.aisleSize, lessThan(available));
+      expect(PlanPdfService.cellWidthFor(480, 4, aisles: 2), 115);
     });
 
     test('retombe sur le maximum sans hauteur exploitable', () {
