@@ -54,11 +54,17 @@ mixin DesktopWindowAppState<T extends StatefulWidget> on State<T> {
 
   _DesktopWindowPersistenceListener? _desktopWindowListener;
 
-  void bindDesktopWindowLifecycle(Future<void> Function() flushPendingSaves) {
+  /// [confirmClose] est appelé après la dernière sauvegarde : répondre faux
+  /// garde la fenêtre ouverte.
+  void bindDesktopWindowLifecycle(
+    Future<void> Function() flushPendingSaves, {
+    FutureOr<bool> Function()? confirmClose,
+  }) {
     if (!isDesktopNativeApp) return;
     _desktopWindowListener ??= _DesktopWindowPersistenceListener(
       desktopWindowRepository,
       flushPendingSaves,
+      confirmClose,
     );
     windowManager.addListener(_desktopWindowListener!);
     // Le bouton de fermeture déclenche désormais onWindowClose ; le listener
@@ -75,10 +81,15 @@ mixin DesktopWindowAppState<T extends StatefulWidget> on State<T> {
 }
 
 class _DesktopWindowPersistenceListener with WindowListener {
-  _DesktopWindowPersistenceListener(this._repository, this._flushPendingSaves);
+  _DesktopWindowPersistenceListener(
+    this._repository,
+    this._flushPendingSaves,
+    this._confirmClose,
+  );
 
   final Repository _repository;
   final Future<void> Function() _flushPendingSaves;
+  final FutureOr<bool> Function()? _confirmClose;
   bool _closing = false;
 
   Future<void> _save() async {
@@ -111,6 +122,19 @@ class _DesktopWindowPersistenceListener with WindowListener {
       _flushPendingSaves,
       'pendant la sauvegarde des données avant fermeture',
     );
+    var confirmed = true;
+    try {
+      // Sans rien à demander, la réponse est immédiate : aucune attente.
+      final answer = _confirmClose?.call() ?? true;
+      confirmed = answer is bool ? answer : await answer;
+    } catch (error, stackTrace) {
+      // Ne jamais enfermer l'utilisateur parce que la question a échoué.
+      _report(error, stackTrace, 'pendant la confirmation de fermeture');
+    }
+    if (!confirmed) {
+      _closing = false;
+      return;
+    }
     await _attempt(
       _save,
       'pendant la sauvegarde de la fenêtre avant fermeture',

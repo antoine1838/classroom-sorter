@@ -124,6 +124,18 @@ class AppState extends ChangeNotifier {
   bool get canRetryPersistence => _saveError != null;
   Object? get lastPersistenceError => _lastPersistenceError;
 
+  /// La dernière écriture des classes ou des salles a échoué. Reste vrai même
+  /// si le bandeau d'erreur a été fermé.
+  bool get saveFailing => _saveFailing;
+  bool _saveFailing = false;
+
+  /// Fermer maintenant ferait perdre des classes ou des salles : écriture en
+  /// échec ou toujours en cours, ou saisie dans une session qui n'écrit rien.
+  bool get wouldLoseData =>
+      _saveFailing ||
+      _persistenceLoop != null ||
+      (loadFailed && (classes.isNotEmpty || savedRooms.isNotEmpty));
+
   /// Charge les données et les réglages. Ne lève jamais : une erreur de lecture
   /// est signalée par [loadFailed] et un bandeau, jamais par un écran de
   /// chargement qui ne se termine pas.
@@ -516,12 +528,17 @@ class AppState extends ChangeNotifier {
         failed.themePreference != null ||
         failed.tutorialSeen != null;
     _failedParts = hasFailure ? failed : null;
+    final wasFailing = _saveFailing;
+    _saveFailing = failed.saveClasses || failed.saveRooms;
     final error = result.error;
     if (error == null) {
       _clearSaveError();
     } else {
       _setSaveError(error);
     }
+    // Le message a pu être fermé : il ne change alors pas, mais l'indicateur
+    // permanent, lui, doit se mettre à jour.
+    if (wasFailing != _saveFailing) notifyListeners();
   }
 
   /// Attend que l'état actuellement en attente soit écrit. Utile avant une
