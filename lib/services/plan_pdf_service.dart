@@ -53,8 +53,11 @@ class PlanPdfService {
 
   static const _pageMargin = 24.0;
 
-  /// Taille du nom de l'élève quand la case est assez large.
+  /// Taille de base du nom de l'élève ; il grandit jusqu'à [_maxNameFontSize]
+  /// quand la case a de la place.
   static const _nameFontSize = 8.0;
+  static const _maxNameFontSize = 24.0;
+  static const _nameSizeStep = 0.5;
 
   /// Plancher de réduction du nom : en dessous, il est coupé en plein mot
   /// plutôt que rendu illisible.
@@ -69,9 +72,11 @@ class PlanPdfService {
   static const _detailsPadTop = 12.0;
   static const _detailsPadBottom = 4.0;
   static const _nameDetailsGap = 2.0;
+  static const _padVertical = 3.0;
 
-  /// Hauteur d'une case quand la salle a peu de rangs.
-  static const _maxRowHeight = 54.0;
+  /// Hauteur maximale d'une case : quatre rangs remplissent la page, et les
+  /// salles de un à trois rangs ne donnent pas des cases démesurées.
+  static const _maxRowHeight = 120.0;
 
   /// En dessous, la case n'a plus la place d'afficher les attributs de
   /// l'élève : on garde seulement son nom, lisible.
@@ -156,11 +161,13 @@ class PlanPdfService {
     return lines;
   }
 
-  /// Taille du nom et présence des attributs pour une case de [cellWidth] sur
-  /// [rowHeight]. Le nom passe toujours en premier : les attributs ne sont
-  /// affichés que s'ils tiennent avec lui, sans réduire davantage le texte.
+  /// Tailles du texte et présence des attributs pour une case de [cellWidth]
+  /// sur [rowHeight]. Le nom passe toujours en premier : les attributs ne sont
+  /// affichés que s'ils tiennent avec lui à la taille de base. Le tout grandit
+  /// ensuite tant que la case le permet. [details] vide : le nom seul.
   @visibleForTesting
-  static ({double nameSize, bool showDetails}) seatTextLayout({
+  static ({double nameSize, double detailsSize, bool showDetails})
+  seatTextLayout({
     required String name,
     required String details,
     required double cellWidth,
@@ -169,24 +176,62 @@ class PlanPdfService {
     required PdfTextMeasure measure,
   }) {
     final width = math.max(1.0, cellWidth - padLeft - _padRight);
-    final nameSize = nameFontSizeFor(name, width, measure);
-    if (rowHeight < _detailsMinRowHeight) {
-      return (nameSize: nameSize, showDetails: false);
+    final baseSize = nameFontSizeFor(name, width, measure);
+
+    double detailsSizeFor(double nameSize) =>
+        _detailsFontSize * math.max(1.0, nameSize / _nameFontSize);
+
+    double heightFor(String text, double size) =>
+        lineCountFor(text, size, width, measure) * size * measure.lineHeight;
+
+    bool fits(double nameSize, {required bool withDetails}) {
+      final nameHeight = heightFor(name, nameSize);
+      return withDetails
+          ? nameHeight +
+                    _nameDetailsGap +
+                    heightFor(details, detailsSizeFor(nameSize)) <=
+                rowHeight - _detailsPadTop - _detailsPadBottom
+          : nameHeight <= rowHeight - 2 * _padVertical;
     }
-    final nameHeight =
-        lineCountFor(name, nameSize, width, measure) *
-        nameSize *
-        measure.lineHeight;
-    final detailsHeight =
-        lineCountFor(details, _detailsFontSize, width, measure) *
-        _detailsFontSize *
-        measure.lineHeight;
-    final available = rowHeight - _detailsPadTop - _detailsPadBottom;
+
+    final showDetails =
+        details.isNotEmpty &&
+        rowHeight >= _detailsMinRowHeight &&
+        fits(baseSize, withDetails: true);
+
+    var nameSize = baseSize;
+    // Un nom déjà réduit pour sa largeur ne peut pas grandir.
+    if (baseSize == _nameFontSize) {
+      for (
+        var size = _nameFontSize + _nameSizeStep;
+        size <= _maxNameFontSize;
+        size += _nameSizeStep
+      ) {
+        // Agrandir ne doit jamais couper un mot en deux.
+        if (!_wordsFit(name, size, width, measure) ||
+            !fits(size, withDetails: showDetails) ||
+            (showDetails &&
+                !_wordsFit(details, detailsSizeFor(size), width, measure))) {
+          break;
+        }
+        nameSize = size;
+      }
+    }
     return (
       nameSize: nameSize,
-      showDetails: nameHeight + _nameDetailsGap + detailsHeight <= available,
+      detailsSize: detailsSizeFor(nameSize),
+      showDetails: showDetails,
     );
   }
+
+  static bool _wordsFit(
+    String text,
+    double fontSize,
+    double width,
+    PdfTextMeasure measure,
+  ) => text
+      .split(RegExp(r'[ \n]'))
+      .every((word) => measure.widthAt1(word) * fontSize <= width * 0.97);
 
   /// Les libellés viennent de [l10n] : le PDF suit la langue de l'appelant.
   /// Sans [includeDetails], seuls les noms sont imprimés : ni attributs, ni
@@ -337,7 +382,7 @@ class PlanPdfService {
       padLeft: padLeft,
       measure: style.measure,
     );
-    final showDetails = style.includeDetails && text.showDetails;
+    final showDetails = text.showDetails;
     return pw.Container(
       height: rowHeight,
       child: pw.Stack(
@@ -350,9 +395,9 @@ class PlanPdfService {
               ),
               padding: pw.EdgeInsets.fromLTRB(
                 padLeft,
-                showDetails ? _detailsPadTop : 3,
+                showDetails ? _detailsPadTop : _padVertical,
                 _padRight,
-                showDetails ? _detailsPadBottom : 3,
+                showDetails ? _detailsPadBottom : _padVertical,
               ),
               // Filet de sécurité : si le texte dépasse malgré tout la case, il
               // est réduit au lieu d'être supprimé en silence par la mise en
@@ -374,7 +419,7 @@ class PlanPdfService {
                         pw.Text(
                           details,
                           textAlign: pw.TextAlign.center,
-                          style: const pw.TextStyle(fontSize: _detailsFontSize),
+                          style: pw.TextStyle(fontSize: text.detailsSize),
                         ),
                       ],
                     ],

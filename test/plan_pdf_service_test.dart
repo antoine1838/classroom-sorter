@@ -128,9 +128,10 @@ void main() {
     // Hauteur du tableau sur une page A4 paysage, mesurée à la mise en page.
     const available = 476.96759055118105;
 
-    test('garde la hauteur confortable quand la salle a peu de rangs', () {
-      expect(PlanPdfService.rowHeightFor(available, 1), 54);
-      expect(PlanPdfService.rowHeightFor(available, 8), 54);
+    test('les rangs se partagent la page', () {
+      expect(PlanPdfService.rowHeightFor(available, 1), 120);
+      expect(PlanPdfService.rowHeightFor(available, 4), closeTo(119, 0.1));
+      expect(PlanPdfService.rowHeightFor(available, 8), closeTo(59.5, 0.1));
     });
 
     test('réduit les rangs pour que 15 rangs tiennent sur la page', () {
@@ -147,15 +148,15 @@ void main() {
     test('tient pour toute salle de 1 à 40 rangs', () {
       for (var rows = 1; rows <= 40; rows++) {
         final height = PlanPdfService.rowHeightFor(available, rows);
-        expect(height, lessThanOrEqualTo(54), reason: '$rows rangs');
+        expect(height, lessThanOrEqualTo(120), reason: '$rows rangs');
         expect(height * rows, lessThan(available), reason: '$rows rangs');
       }
     });
 
-    test('retombe sur 54 sans hauteur exploitable', () {
-      expect(PlanPdfService.rowHeightFor(null, 15), 54);
-      expect(PlanPdfService.rowHeightFor(double.infinity, 15), 54);
-      expect(PlanPdfService.rowHeightFor(available, 0), 54);
+    test('retombe sur le maximum sans hauteur exploitable', () {
+      expect(PlanPdfService.rowHeightFor(null, 15), 120);
+      expect(PlanPdfService.rowHeightFor(double.infinity, 15), 120);
+      expect(PlanPdfService.rowHeightFor(available, 0), 120);
     });
   });
 
@@ -213,6 +214,42 @@ void main() {
       expect(PlanPdfService.lineCountFor('abcdefghijklmno', 8, 20, measure), 3);
     });
 
+    test('une case large agrandit le texte', () {
+      ({double nameSize, double detailsSize, bool showDetails}) layout(
+        String details,
+      ) => PlanPdfService.seatTextLayout(
+        name: 'Léa Martin',
+        details: details,
+        cellWidth: 190,
+        rowHeight: 54,
+        padLeft: 7,
+        measure: measure,
+      );
+
+      final nameOnly = layout('');
+      // Deux lignes de 1,4 fois la taille dans 54 - 6 pt.
+      expect(nameOnly.nameSize, greaterThan(16));
+      expect(nameOnly.showDetails, isFalse);
+
+      final full = layout(details);
+      expect(full.nameSize, inExclusiveRange(8, nameOnly.nameSize));
+      expect(full.detailsSize, full.nameSize * 4.5 / 8);
+    });
+
+    test('agrandir ne coupe jamais un mot', () {
+      final layout = PlanPdfService.seatTextLayout(
+        name: 'Villeneuve-Saint-Georges',
+        details: '',
+        cellWidth: 140,
+        rowHeight: 54,
+        padLeft: 7,
+        measure: measure,
+      );
+
+      // 24 caractères de 0,5 pt dans 129 pt, avec 3 % de marge.
+      expect(layout.nameSize, 10);
+    });
+
     test('une case large affiche le nom et les attributs', () {
       final layout = PlanPdfService.seatTextLayout(
         name: 'Léa Martin',
@@ -223,7 +260,7 @@ void main() {
         measure: measure,
       );
 
-      expect(layout.nameSize, 8);
+      expect(layout.nameSize, greaterThanOrEqualTo(8));
       expect(layout.showDetails, isTrue);
     });
 
