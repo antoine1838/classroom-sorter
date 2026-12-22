@@ -6,7 +6,9 @@ des places** dans une salle de classe selon différents critères.
 Construite avec **Flutter** (un seul code pour Android, iOS, Web, Windows).
 Interface en **français et en anglais** (langue du système, ou choix dans les
 réglages). Données **stockées localement** sur l'appareil (hors-ligne, aucune donnée envoyée
-sur Internet — adapté aux données élèves). Les écritures sont sérialisées et
+sur Internet — adapté aux données élèves). Classes et salles sont rangées dans
+des fichiers remplacés d'un seul coup (dans le stockage du navigateur sur le
+Web). Les écritures sont sérialisées et
 une copie locale de la dernière sauvegarde valide permet une restauration
 automatique si les données principales deviennent illisibles ; l'application
 prévient alors explicitement l'utilisateur. Un enregistrement illisible
@@ -249,7 +251,7 @@ lib/
 │               plan_generation.dart — génération du plan (hors thread UI)
 │               plan_issue.dart — problèmes rapportés + élèves concernés
 ├── actions/       class_group_ops.dart — opérations métier sur une classe
-├── data/          repository.dart — stockage local (shared_preferences)
+├── data/          repository.dart — stockage local ; file_store*.dart — fichiers
 ├── services/      plan_file_service.dart — export/import `.planclasse`
 │               plan_pdf_service.dart — export PDF du plan
 ├── screens/       home_screen, class_editor_screen (4 onglets : Salle, Élèves,

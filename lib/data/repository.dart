@@ -1,5 +1,5 @@
-/// Stockage local (hors-ligne) des classes, via shared_preferences.
-/// Fonctionne sur Android, iOS, Web, Windows, macOS et Linux.
+/// Stockage local (hors-ligne) : classes et salles dans des fichiers (dans
+/// shared_preferences sur le Web), réglages dans shared_preferences.
 library;
 
 import 'dart:convert';
@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/classroom.dart';
 import '../models/saved_room.dart';
+import 'file_store.dart';
+import 'key_value_store.dart';
 
 enum RepositoryLoadStatus {
   ok,
@@ -49,6 +51,23 @@ _DecodedRecord<SavedRoom> _decodeSavedRoom(Map<String, dynamic> json) =>
     (data: SavedRoom.fromJson(json), cleanup: const DataCleanup());
 
 class Repository {
+  Repository({KeyValueStore? store}) : _store = store ?? defaultStore;
+
+  /// Où vont les listes. [useDeviceStorage] le règle au démarrage de
+  /// l'application ; les tests gardent les préférences simulées.
+  static KeyValueStore defaultStore = const PreferencesStore();
+
+  static void useDeviceStorage() => defaultStore = createDefaultStore(const [
+    _key,
+    _backupKey,
+    _corruptKey,
+    _savedRoomsKey,
+    _savedRoomsBackupKey,
+    _savedRoomsCorruptKey,
+  ]);
+
+  final KeyValueStore _store;
+
   static const _key = 'plandeclasse_classes_v1';
   static const _backupKey = 'plandeclasse_classes_v1_backup';
   static const _corruptKey = 'plandeclasse_classes_v1_corrupt';
@@ -197,13 +216,15 @@ class Repository {
     required String corruptKey,
     required _DecodedRecord<T> Function(Map<String, dynamic>) fromJson,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(key);
+    final raw = await _store.read(key);
     if (raw == null || raw.isEmpty) {
-      return RepositoryLoadResult(
-        List<T>.empty(growable: true),
-        RepositoryLoadStatus.ok,
-      );
+      // Liste absente ou vidée (écriture interrompue) : la copie de secours,
+      // s'il y en a une, évite de repartir de zéro et de l'écraser ensuite.
+      return await _loadBackup(key, backupKey, fromJson) ??
+          RepositoryLoadResult(
+            List<T>.empty(growable: true),
+            RepositoryLoadStatus.ok,
+          );
     }
 
     final decoded = _tryDecodeList(raw, fromJson);
@@ -217,7 +238,7 @@ class Repository {
 
     // Ne jamais écraser la seule trace des données illisibles : une copie
     // séparée reste disponible pour une récupération manuelle éventuelle.
-    await _preserveCorruptData(prefs, corruptKey, raw);
+    await _preserveCorruptData(corruptKey, raw);
 
     // Un enregistrement illisible ne doit pas emporter les autres : la liste
     // la plus récente, moins ses enregistrements illisibles, vaut mieux que
@@ -232,24 +253,33 @@ class Repository {
       );
     }
 
-    final backupRaw = prefs.getString(backupKey);
-    if (backupRaw != null && backupRaw.isNotEmpty) {
-      final backup = _tryDecodeList(backupRaw, fromJson);
-      if (backup != null) {
-        // Répare au mieux la valeur principale. Même si l'écriture échoue,
-        // les données de secours restent chargées pour cette session.
-        await prefs.setString(key, backupRaw);
-        return RepositoryLoadResult(
-          backup.data,
-          RepositoryLoadStatus.recoveredFromBackup,
-          cleanup: backup.cleanup,
+    return await _loadBackup(key, backupKey, fromJson) ??
+        RepositoryLoadResult(
+          List<T>.empty(growable: true),
+          RepositoryLoadStatus.corrupted,
         );
-      }
-    }
+  }
 
+  /// La copie de secours si elle est lisible, en réparant au passage la liste
+  /// principale ; `null` sinon.
+  Future<RepositoryLoadResult<List<T>>?> _loadBackup<T>(
+    String key,
+    String backupKey,
+    _DecodedRecord<T> Function(Map<String, dynamic>) fromJson,
+  ) async {
+    final raw = await _store.read(backupKey);
+    if (raw == null || raw.isEmpty) return null;
+    final backup = _tryDecodeList(raw, fromJson);
+    if (backup == null) return null;
+    try {
+      await _store.write(key, raw);
+    } catch (_) {
+      // Les données de secours restent chargées pour cette session.
+    }
     return RepositoryLoadResult(
-      List<T>.empty(growable: true),
-      RepositoryLoadStatus.corrupted,
+      backup.data,
+      RepositoryLoadStatus.recoveredFromBackup,
+      cleanup: backup.cleanup,
     );
   }
 
@@ -260,8 +290,7 @@ class Repository {
     required String raw,
     required _DecodedRecord<T> Function(Map<String, dynamic>) fromJson,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final previous = prefs.getString(key);
+    final previous = await _store.read(key);
     final decodedPrevious = previous == null || previous.isEmpty
         ? null
         : _tryDecodeList(previous, fromJson);
@@ -269,23 +298,23 @@ class Repository {
         decodedPrevious != null && decodedPrevious.cleanup.isEmpty;
 
     if (previousIsValid) {
-      await _setString(prefs, backupKey, previous!);
+      await _store.write(backupKey, previous!);
     } else if (previous != null && previous.isNotEmpty) {
-      await _preserveCorruptData(prefs, corruptKey, previous);
+      await _preserveCorruptData(corruptKey, previous);
     }
 
-    await _setString(prefs, key, raw);
+    await _store.write(key, raw);
 
     // Première sauvegarde, ou valeur principale antérieure corrompue sans
     // secours exploitable : initialiser aussi un point de restauration.
-    final backup = prefs.getString(backupKey);
+    final backup = await _store.read(backupKey);
     final decodedBackup = backup == null || backup.isEmpty
         ? null
         : _tryDecodeList(backup, fromJson);
     final backupIsValid =
         decodedBackup != null && decodedBackup.cleanup.isEmpty;
     if (!previousIsValid && !backupIsValid) {
-      await _setString(prefs, backupKey, raw);
+      await _store.write(backupKey, raw);
     }
   }
 
@@ -336,13 +365,9 @@ class Repository {
     return (items: items, skipped: skipped, cleanup: cleanup);
   }
 
-  Future<void> _preserveCorruptData(
-    SharedPreferences prefs,
-    String key,
-    String raw,
-  ) async {
+  Future<void> _preserveCorruptData(String key, String raw) async {
     try {
-      await prefs.setString(key, raw);
+      await _store.write(key, raw);
     } catch (_) {
       // La lecture reste possible sans faire planter l'application. Le statut
       // « corrupted » avertira l'utilisateur même si cette copie échoue.
