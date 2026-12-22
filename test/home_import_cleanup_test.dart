@@ -109,6 +109,62 @@ void main() {
     );
   });
 
+  for (final (label, content, message) in [
+    ('invalide', 'pas du JSON', 'Ce fichier de classe est invalide'),
+    (
+      'd’une version plus récente',
+      '{"format":"plandeclasse.plan","schemaVersion":2}',
+      'créé par une version plus récente',
+    ),
+    (
+      'qui est une sauvegarde plus récente',
+      '{"format":"plandeclasse.backup","schemaVersion":2}',
+      'créé par une version plus récente',
+    ),
+  ]) {
+    testWidgets('un fichier $label le dit', (tester) async {
+      final state = await _importFrom(
+        tester,
+        _class(dirty: false),
+        encoded: content,
+      );
+
+      expect(find.textContaining(message), findsOneWidget);
+      expect(state.classes, isEmpty);
+    });
+  }
+
+  testWidgets('un fichier que le système refuse de lire le dit', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'plandeclasse_tutorial_seen_v1': true,
+    });
+    final state = AppState();
+    await tester.runAsync(state.init);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: appLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: HomeScreen(
+          state: state,
+          planFileService: PlanFileService(
+            pickFile: () async => throw StateError('accès refusé'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.file_open_outlined));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Impossible de lire ce fichier. Réessayez.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('en anglais aussi', (tester) async {
     await _importFrom(tester, _class(dirty: true), locale: const Locale('en'));
 

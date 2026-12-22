@@ -238,4 +238,42 @@ void main() {
 
     expect(find.text('Aucun plan archivé pour cette classe.'), findsOneWidget);
   });
+
+  for (final (action, confirm) in [
+    ('Exporter en PDF', 'Exporter'),
+    ('Restaurer comme nouvelle classe', 'Restaurer comme nouvelle classe'),
+  ]) {
+    testWidgets('une archive abîmée le dit : $action', (tester) async {
+      final cls = _classWithSnapshots();
+      cls.snapshots.add(
+        PlanSnapshot(
+          id: 'broken',
+          label: 'Abîmée',
+          createdAt: DateTime(2026, 11, 1),
+          classData: {'students': 'pas une liste'},
+        ),
+      );
+      var exported = false;
+      final state = await _pump(
+        tester,
+        cls,
+        exportPdf: (_, _, _, {required includeDetails}) async =>
+            exported = true,
+      );
+
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, confirm));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Cette archive est abîmée et ne peut pas être relue.'),
+        findsOneWidget,
+      );
+      expect(exported, isFalse);
+      expect(state.classes, hasLength(1));
+    });
+  }
 }
