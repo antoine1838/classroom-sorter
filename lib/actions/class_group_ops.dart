@@ -7,6 +7,13 @@ import '../models/room.dart';
 import '../models/rule.dart';
 import '../models/student.dart';
 
+/// La salle et le plan à un instant donné, pour pouvoir y revenir.
+typedef RoomState = ({
+  Map<String, dynamic> room,
+  Map<String, String> assignment,
+  String? savedRoomId,
+});
+
 /// Regroupe les mutations qui portent un invariant ou sont partagées par
 /// plusieurs onglets. Les widgets gardent leurs dialogues et leur état de
 /// présentation ; ils appellent [commit] une seule fois par modification.
@@ -40,6 +47,42 @@ class ClassGroupOps {
       ..room = room
       ..savedRoomId = savedRoomId;
     afterRoomEdited();
+  }
+
+  RoomState roomState() => (
+    room: cls.room.toJson(),
+    assignment: Map<String, String>.of(cls.assignment),
+    savedRoomId: cls.savedRoomId,
+  );
+
+  void restoreRoom(RoomState previous) {
+    cls
+      ..room = Room.fromJson(previous.room)
+      ..savedRoomId = previous.savedRoomId;
+    restorePlan(previous.assignment);
+  }
+
+  /// Remet un plan antérieur, sans les élèves supprimés depuis ni les places
+  /// que la salle n'a plus.
+  void restorePlan(Map<String, String> assignment) {
+    cls.assignment = Map<String, String>.of(assignment)
+      ..removeWhere((seat, studentId) {
+        final (row, col) = Room.parse(seat);
+        return !cls.room.isSeat(row, col) || cls.studentById(studentId) == null;
+      });
+    commit();
+  }
+
+  /// Remet une règle supprimée à sa place, sauf si un élève qu'elle nomme a été
+  /// supprimé depuis.
+  void restoreRule(Rule rule, int index) {
+    final second = rule.studentBId;
+    if (cls.studentById(rule.studentAId) == null ||
+        (second != null && cls.studentById(second) == null)) {
+      return;
+    }
+    cls.rules.insert(index.clamp(0, cls.rules.length), rule);
+    commit();
   }
 
   void upsertStudent(Student data, {Student? existing}) {

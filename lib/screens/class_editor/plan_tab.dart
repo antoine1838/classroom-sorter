@@ -82,8 +82,20 @@ class _PlanTabState extends State<_PlanTab> with AutomaticKeepAliveClientMixin {
         return;
       }
 
-      final result = _ops.applyGeneratedPlan(generated);
+      final ops = _ops;
+      final previous = Map<String, String>.of(cls.assignment);
+      final result = ops.applyGeneratedPlan(generated);
       setState(() => _setResult(result));
+      if (previous.isNotEmpty && !mapEquals(previous, cls.assignment)) {
+        final l10n = _l10n(context);
+        showUndoSnackBar(
+          ScaffoldMessenger.of(context),
+          key: '${cls.id}:plan',
+          message: l10n.planRegenerated,
+          undoLabel: l10n.undo,
+          undo: () => ops.restorePlan(previous),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

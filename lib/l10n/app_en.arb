@@ -57,6 +57,11 @@
   "classNameHint": "e.g. Year 7B",
   "create": "Create",
   "cancel": "Cancel",
+  "undo": "Undo",
+  "planRegenerated": "Plan regenerated.",
+  "ruleDeleted": "Rule deleted.",
+  "seatsCleared": "Students were removed from the plan.",
+  "layoutReplaced": "Layout replaced.",
   "deleteClassTitle": "Delete class?",
   "deleteClassDescription": "“{name}” will be permanently deleted.",
   "@deleteClassDescription": {

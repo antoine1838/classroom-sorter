@@ -57,6 +57,11 @@
   "classNameHint": "Ex. 6ème B",
   "create": "Créer",
   "cancel": "Annuler",
+  "undo": "Annuler",
+  "planRegenerated": "Plan régénéré.",
+  "ruleDeleted": "Règle supprimée.",
+  "seatsCleared": "Des élèves ont été retirés du plan.",
+  "layoutReplaced": "Disposition remplacée.",
   "deleteClassTitle": "Supprimer la classe ?",
   "deleteClassDescription": "« {name} » sera définitivement supprimée.",
   "@deleteClassDescription": {

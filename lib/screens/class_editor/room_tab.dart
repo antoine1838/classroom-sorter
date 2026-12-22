@@ -15,8 +15,27 @@ class _RoomTab extends StatelessWidget {
   /// d'enregistrement (mise à jour ou nouvelle salle).
   ClassGroupOps get _ops => ClassGroupOps(cls, commit: state.touch);
 
-  void _resize({int? rows, int? cols}) {
+  void _resize(BuildContext context, {int? rows, int? cols}) {
+    final before = _ops.roomState();
     _ops.resizeRoom(rows: rows, cols: cols);
+    _offerUndoIfSeatsCleared(context, before);
+  }
+
+  /// Une retouche de la salle qui retire des élèves du plan peut s'annuler.
+  void _offerUndoIfSeatsCleared(BuildContext context, RoomState before) {
+    if (cls.assignment.length >= before.assignment.length) return;
+    _offerRoomUndo(context, before, _l10n(context).seatsCleared);
+  }
+
+  void _offerRoomUndo(BuildContext context, RoomState before, String message) {
+    final ops = _ops;
+    showUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      key: '${cls.id}:room',
+      message: message,
+      undoLabel: _l10n(context).undo,
+      undo: () => ops.restoreRoom(before),
+    );
   }
 
   /// Ouvre le sélecteur de disposition, demande confirmation si la salle
@@ -54,10 +73,12 @@ class _RoomTab extends StatelessWidget {
           ],
         ),
       );
-      if (confirmed != true) return;
+      if (confirmed != true || !context.mounted) return;
     }
 
+    final before = _ops.roomState();
     _ops.applyRoom(layout, savedRoomId: savedRoomId);
+    _offerRoomUndo(context, before, l10n.layoutReplaced);
   }
 
   /// Enregistre la salle actuelle de la classe. Si elle provient déjà d'une
@@ -189,6 +210,9 @@ class _RoomTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room = cls.room;
+    // La grille modifie la salle avant de le signaler : l'état d'avant la
+    // retouche est celui de cette construction.
+    final beforeEdit = _ops.roomState();
     final missing = cls.students.length - room.capacity;
     final warningText = missing > 0
         ? _l10n(context)
@@ -232,14 +256,14 @@ class _RoomTab extends StatelessWidget {
                         _Stepper(
                           label: _l10n(context).rows,
                           value: room.rows,
-                          onMinus: () => _resize(rows: room.rows - 1),
-                          onPlus: () => _resize(rows: room.rows + 1),
+                          onMinus: () => _resize(context, rows: room.rows - 1),
+                          onPlus: () => _resize(context, rows: room.rows + 1),
                         ),
                         _Stepper(
                           label: _l10n(context).columns,
                           value: room.cols,
-                          onMinus: () => _resize(cols: room.cols - 1),
-                          onPlus: () => _resize(cols: room.cols + 1),
+                          onMinus: () => _resize(context, cols: room.cols - 1),
+                          onPlus: () => _resize(context, cols: room.cols + 1),
                         ),
                         Chip(
                           avatar: const Icon(Icons.event_seat, size: 18),
@@ -330,7 +354,10 @@ class _RoomTab extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: RoomEditorGrid(
                   room: room,
-                  onChanged: _ops.afterRoomEdited,
+                  onChanged: () {
+                    _ops.afterRoomEdited();
+                    _offerUndoIfSeatsCleared(context, beforeEdit);
+                  },
                 ),
               ),
             ),
