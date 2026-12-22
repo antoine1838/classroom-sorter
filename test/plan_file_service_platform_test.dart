@@ -3,9 +3,9 @@
 // `saveFile` / `pickFile` et ne les traversent donc jamais : on remplace ici le
 // plugin `file_picker` lui-même.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -157,9 +157,24 @@ void main() {
 
       expect(imported?.name, '6ème/B');
       expect(imported?.students.single.fullName, 'Léa');
-      expect(picker.pickedType, FileType.custom);
-      expect(picker.pickedExtensions, ['planclasse', 'json']);
     });
+
+    for (final (platform, type, extensions) in [
+      (TargetPlatform.android, FileType.any, null),
+      (TargetPlatform.windows, FileType.custom, ['planclasse', 'json']),
+    ]) {
+      test('filtre les fichiers proposés sur ${platform.name}', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final picker = _FakeFilePicker();
+        FilePickerPlatform.instance = picker;
+
+        await PlanFileService().importFile();
+
+        expect(picker.pickedType, type);
+        expect(picker.pickedExtensions, extensions);
+      });
+    }
 
     test('rend nul quand l\'utilisateur annule', () async {
       FilePickerPlatform.instance = _FakeFilePicker();
