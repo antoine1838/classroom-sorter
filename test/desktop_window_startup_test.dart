@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:plandeclasse/desktop_window.dart';
@@ -12,7 +13,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  tearDown(() => debugDefaultTargetPlatformOverride = null);
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    debugWorkAreasOverride = null;
+  });
 
   test('configureDesktopWindowAtStartup ne fait rien hors bureau', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -34,6 +38,8 @@ void main() {
         'plandeclasse_window_bounds_v1': '120,80,1100,700',
       });
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      // La lecture native des écrans fait planter les tests sans affichage.
+      debugWorkAreasOverride = () => const [Rect.fromLTWH(0, 0, 1920, 1040)];
       await configureDesktopWindowAtStartup();
     },
   );

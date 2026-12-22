@@ -12,6 +12,15 @@ Future<Rect> Function()? debugWindowBoundsOverride;
 Future<void> Function()? debugWindowDestroyOverride;
 
 @visibleForTesting
+Future<({bool minimized, bool maximized})> Function()? debugWindowStateOverride;
+
+@visibleForTesting
+List<Rect> Function()? debugWorkAreasOverride;
+
+@visibleForTesting
+Future<void> Function()? debugWindowMaximizeOverride;
+
+@visibleForTesting
 Duration debugCloseStepTimeout = const Duration(seconds: 5);
 
 Future<void> configureDesktopWindowAtStartup() async {}

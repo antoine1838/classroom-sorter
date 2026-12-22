@@ -73,6 +73,7 @@ class Repository {
   static const _corruptKey = 'plandeclasse_classes_v1_corrupt';
   static const _viewModeKey = 'plandeclasse_students_view_mode_v1';
   static const _windowBoundsKey = 'plandeclasse_window_bounds_v1';
+  static const _windowMaximizedKey = 'plandeclasse_window_maximized_v1';
   static const _savedRoomsKey = 'plandeclasse_saved_rooms_v1';
   static const _savedRoomsBackupKey = 'plandeclasse_saved_rooms_v1_backup';
   static const _savedRoomsCorruptKey = 'plandeclasse_saved_rooms_v1_corrupt';
@@ -184,6 +185,18 @@ class Repository {
   ) async {
     final prefs = await SharedPreferences.getInstance();
     await _setString(prefs, _windowBoundsKey, '$x,$y,$width,$height');
+  }
+
+  /// Agrandie ou non, à part des dimensions : celles-ci restent celles de la
+  /// fenêtre non agrandie.
+  Future<bool> loadWindowMaximized() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_windowMaximizedKey) == 'true';
+  }
+
+  Future<void> saveWindowMaximized(bool maximized) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _setString(prefs, _windowMaximizedKey, '$maximized');
   }
 
   /// Salles enregistrées par l'utilisateur (voir [SavedRoom]), indépendantes

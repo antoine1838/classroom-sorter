@@ -150,7 +150,10 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  // La première image peut arriver après que l'application a agrandi la
+  // fenêtre : SW_SHOWNORMAL l'en ferait sortir.
+  return ShowWindow(window_handle_,
+                    IsZoomed(window_handle_) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
 }
 
 // static
