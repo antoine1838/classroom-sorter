@@ -2,9 +2,9 @@
 library;
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/classroom.dart';
 import '../models/saved_room.dart';
@@ -174,9 +174,13 @@ class PlanFileService {
   }
 
   static Future<Uint8List?> _pickWithPlatform() async {
+    // Android filtre par type MIME et n'en connaît aucun pour
+    // « .$extension » : les fichiers exportés y seraient grisés. Le contenu
+    // est de toute façon vérifié à la lecture.
+    final filtered = defaultTargetPlatform != TargetPlatform.android;
     final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: [extension, 'json'],
+      type: filtered ? FileType.custom : FileType.any,
+      allowedExtensions: filtered ? [extension, 'json'] : null,
     );
     if (file == null) return null;
     return file.readAsBytes();
