@@ -131,13 +131,25 @@ class _RulesTab extends StatelessWidget {
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
-                onPressed: () {
-                  _ops.removeRule(r);
-                },
+                onPressed: () => _deleteRule(context, r),
               ),
             ),
           ),
       ],
+    );
+  }
+
+  void _deleteRule(BuildContext context, Rule rule) {
+    final l10n = _l10n(context);
+    final ops = _ops;
+    final index = cls.rules.indexOf(rule);
+    ops.removeRule(rule);
+    showUndoSnackBar(
+      ScaffoldMessenger.of(context),
+      key: '${cls.id}:rule',
+      message: l10n.ruleDeleted,
+      undoLabel: l10n.undo,
+      undo: () => ops.restoreRule(rule, index),
     );
   }
 
