@@ -7,6 +7,16 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 
 import '../models/classroom.dart';
+import '../models/saved_room.dart';
+
+/// Ce qu'un fichier apporte : une classe ([isBackup] faux) ou toute une
+/// sauvegarde.
+typedef PlanImport = ({
+  bool isBackup,
+  List<ClassGroup> classes,
+  List<SavedRoom> savedRooms,
+  DataCleanup cleanup,
+});
 
 typedef PlanFileSaver = Future<bool> Function(
   String dialogTitle,
@@ -17,8 +27,10 @@ typedef PlanFilePicker = Future<Uint8List?> Function();
 
 class PlanFileService {
   static const format = 'plandeclasse.plan';
+  static const backupFormat = 'plandeclasse.backup';
   static const schemaVersion = 1;
   static const extension = 'planclasse';
+  static const _invalidFile = 'Format de fichier de plan invalide.';
 
   PlanFileService({PlanFileSaver? saveFile, PlanFilePicker? pickFile})
     : _saveFile = saveFile ?? _saveWithPlatform,
@@ -47,7 +59,7 @@ class PlanFileService {
           decoded['format'] != format ||
           decoded['schemaVersion'] != schemaVersion ||
           decoded['class'] is! Map) {
-        throw const FormatException('Format de fichier de plan invalide.');
+        throw const FormatException(_invalidFile);
       }
       return ClassGroup.fromJsonWithCleanup(
         (decoded['class'] as Map).cast<String, dynamic>(),
@@ -55,9 +67,70 @@ class PlanFileService {
     } on FormatException {
       rethrow;
     } catch (_) {
-      throw const FormatException('Format de fichier de plan invalide.');
+      throw const FormatException(_invalidFile);
     }
   }
+
+  String encodeBackup(List<ClassGroup> classes, List<SavedRoom> savedRooms) =>
+      const JsonEncoder.withIndent('  ').convert({
+        'format': backupFormat,
+        'schemaVersion': schemaVersion,
+        'classes': [for (final c in classes) c.toJson()],
+        'savedRooms': [for (final r in savedRooms) r.toJson()],
+      });
+
+  /// Lit un fichier de classe ou une sauvegarde complète. Une sauvegarde dont
+  /// un élément est illisible est refusée en entier : mieux vaut le dire que
+  /// d'en importer une partie en silence.
+  PlanImport decodeFile(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! Map || decoded['format'] != backupFormat) {
+        final single = decodeWithCleanup(source);
+        return (
+          isBackup: false,
+          classes: [single.classGroup],
+          savedRooms: const <SavedRoom>[],
+          cleanup: single.cleanup,
+        );
+      }
+      if (decoded['schemaVersion'] != schemaVersion) {
+        throw const FormatException('Version de sauvegarde inconnue.');
+      }
+      final classes = <ClassGroup>[];
+      var cleanup = const DataCleanup();
+      for (final entry in decoded['classes'] as List) {
+        final read = ClassGroup.fromJsonWithCleanup(
+          (entry as Map).cast<String, dynamic>(),
+        );
+        classes.add(read.classGroup);
+        cleanup = cleanup + read.cleanup;
+      }
+      return (
+        isBackup: true,
+        classes: classes,
+        savedRooms: [
+          for (final entry in decoded['savedRooms'] as List)
+            SavedRoom.fromJson((entry as Map).cast<String, dynamic>()),
+        ],
+        cleanup: cleanup,
+      );
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException(_invalidFile);
+    }
+  }
+
+  Future<bool> exportBackup(
+    List<ClassGroup> classes,
+    List<SavedRoom> savedRooms, {
+    required String dialogTitle,
+  }) => _saveFile(
+    dialogTitle,
+    'plan-de-classe-sauvegarde.$extension',
+    Uint8List.fromList(utf8.encode(encodeBackup(classes, savedRooms))),
+  );
 
   /// Exporte [classGroup] avec un titre de boîte de dialogue fourni par l'UI,
   /// seule couche qui connaît la langue active.
@@ -94,14 +167,10 @@ class PlanFileService {
     return destination != null;
   }
 
-  Future<ClassGroup?> importClass() async =>
-      (await importClassWithCleanup())?.classGroup;
-
-  /// Comme [importClass], avec ce qui a été retiré du fichier lu.
-  Future<({ClassGroup classGroup, DataCleanup cleanup})?>
-  importClassWithCleanup() async {
+  /// Le fichier choisi par l'utilisateur, ou `null` s'il renonce.
+  Future<PlanImport?> importFile() async {
     final bytes = await _pickFile();
-    return bytes == null ? null : decodeWithCleanup(utf8.decode(bytes));
+    return bytes == null ? null : decodeFile(utf8.decode(bytes));
   }
 
   static Future<Uint8List?> _pickWithPlatform() async {

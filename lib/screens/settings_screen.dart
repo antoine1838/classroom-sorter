@@ -185,7 +185,9 @@ class _DataSectionState extends State<_DataSection> {
     future: _recovery,
     builder: (context, snapshot) {
       final recovery = snapshot.data;
-      if (recovery == null) return const SizedBox.shrink();
+      final state = widget.state;
+      final hasData = state.classes.isNotEmpty || state.savedRooms.isNotEmpty;
+      if (recovery == null && !hasData) return const SizedBox.shrink();
       final l10n = AppLocalizations.of(context)!;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,20 +197,37 @@ class _DataSectionState extends State<_DataSection> {
             l10n.dataSection,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.restore_page_outlined),
-            title: Text(l10n.exportRecovery),
-            subtitle: Text(l10n.exportRecoveryDescription),
-            onTap: () => _export(
-              context,
-              l10n.exportRecovery,
-              () => widget.planFileService.exportRecovery(
-                recovery,
-                dialogTitle: l10n.exportRecovery,
+          if (hasData)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.save_alt_outlined),
+              title: Text(l10n.exportAll),
+              subtitle: Text(l10n.exportAllDescription),
+              onTap: () => _export(
+                context,
+                l10n.exportAll,
+                () => widget.planFileService.exportBackup(
+                  state.classes,
+                  state.savedRooms,
+                  dialogTitle: l10n.exportAll,
+                ),
               ),
             ),
-          ),
+          if (recovery != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.restore_page_outlined),
+              title: Text(l10n.exportRecovery),
+              subtitle: Text(l10n.exportRecoveryDescription),
+              onTap: () => _export(
+                context,
+                l10n.exportRecovery,
+                () => widget.planFileService.exportRecovery(
+                  recovery,
+                  dialogTitle: l10n.exportRecovery,
+                ),
+              ),
+            ),
         ],
       );
     },

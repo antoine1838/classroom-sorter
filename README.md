@@ -90,7 +90,9 @@ un autre appareil.
   haut, recrée une classe depuis un tel fichier, après avoir retiré ce qui ne
   mène nulle part (place du plan ou règle qui désigne un élève absent, élève
   en double, salle hors des dimensions de l'éditeur) ; l'appli indique alors ce
-  qui a été retiré. Ces fichiers contiennent les noms des élèves : l'appli le
+  qui a été retiré. Les Réglages permettent aussi d'**exporter toutes les
+  classes** et les salles enregistrées en un seul fichier, réimporté par le même
+  bouton sans rien remplacer. Ces fichiers contiennent les noms des élèves : l'appli le
   rappelle avant de les partager. Un export (fichier ou PDF) qui échoue le
   dit dans une barre d'information plutôt que d'échouer en silence.
 - **Réglages** : langue (système, français, anglais), thème (clair, sombre,
