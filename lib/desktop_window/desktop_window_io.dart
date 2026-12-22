@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:nativeapi/nativeapi.dart' show DisplayManager;
 import 'package:window_manager/legacy.dart';
 
 import 'package:plandeclasse/data/repository.dart';
@@ -15,6 +16,17 @@ const _kDefaultWindowSize = Size(1280, 800);
 /// toujours à zéro.
 @visibleForTesting
 Future<Rect> Function()? debugWindowBoundsOverride;
+
+/// Remplacent les lectures natives de l'état de la fenêtre et des écrans, et
+/// l'agrandissement.
+@visibleForTesting
+Future<({bool minimized, bool maximized})> Function()? debugWindowStateOverride;
+
+@visibleForTesting
+List<Rect> Function()? debugWorkAreasOverride;
+
+@visibleForTesting
+Future<void> Function()? debugWindowMaximizeOverride;
 
 /// Remplace la destruction native dans les tests pour observer le moment exact
 /// où la fermeture est enfin autorisée.
@@ -28,10 +40,61 @@ const _kCloseStepTimeout = Duration(seconds: 5);
 @visibleForTesting
 Duration debugCloseStepTimeout = _kCloseStepTimeout;
 
+/// Partie de la barre de titre qui doit rester visible pour pouvoir saisir la
+/// fenêtre à la souris.
+const _kTitleBarHeight = 32.0;
+const _kMinVisibleWidth = 100.0;
+const _kMinVisibleHeight = 16.0;
+
+/// Sans écran connu, la position enregistrée est crue sur parole.
+bool _isReachable(Rect window) {
+  final List<Rect> areas;
+  try {
+    areas = debugWorkAreasOverride?.call() ?? _workAreas();
+  } catch (_) {
+    return true;
+  }
+  if (areas.isEmpty) return true;
+  final titleBar = Rect.fromLTWH(
+    window.left,
+    window.top,
+    window.width,
+    _kTitleBarHeight,
+  );
+  return areas.any((area) {
+    final visible = area.intersect(titleBar);
+    return visible.width >= _kMinVisibleWidth &&
+        visible.height >= _kMinVisibleHeight;
+  });
+}
+
+// coverage:ignore-start
+List<Rect> _workAreas() => [
+  for (final display in DisplayManager.instance.getAll())
+    Rect.fromLTWH(
+      display.workArea.x,
+      display.workArea.y,
+      display.workArea.width,
+      display.workArea.height,
+    ),
+];
+// coverage:ignore-end
+
 Future<void> configureDesktopWindowAtStartup() async {
   if (!isDesktopNativeApp) return;
   await windowManager.ensureInitialized();
-  final saved = await Repository().loadWindowBounds();
+  final repository = Repository();
+  final stored = await repository.loadWindowBounds();
+  final maximized = await repository.loadWindowMaximized();
+  // Un écran débranché depuis, ou une position fictive enregistrée par une
+  // version antérieure : retour à la taille par défaut.
+  final saved =
+      stored != null &&
+          _isReachable(
+            Rect.fromLTWH(stored.x, stored.y, stored.width, stored.height),
+          )
+      ? stored
+      : null;
   await windowManager.waitUntilReadyToShow(
     WindowOptions(
       size: saved == null
@@ -44,6 +107,9 @@ Future<void> configureDesktopWindowAtStartup() async {
         await windowManager.setPosition(Offset(saved.x, saved.y));
       }
       await windowManager.show();
+      if (maximized) {
+        await (debugWindowMaximizeOverride ?? windowManager.maximize)();
+      }
       await windowManager.focus();
     },
   );
@@ -93,6 +159,16 @@ class _DesktopWindowPersistenceListener with WindowListener {
   bool _closing = false;
 
   Future<void> _save() async {
+    final state = debugWindowStateOverride != null
+        ? await debugWindowStateOverride!()
+        : (
+            minimized: await windowManager.isMinimized(),
+            maximized: await windowManager.isMaximized(),
+          );
+    // Réduite, Windows annonce une position et une taille fictives.
+    if (state.minimized) return;
+    await _repository.saveWindowMaximized(state.maximized);
+    if (state.maximized) return;
     final bounds = debugWindowBoundsOverride != null
         ? await debugWindowBoundsOverride!()
         : await windowManager.getBounds();
