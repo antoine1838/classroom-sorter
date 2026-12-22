@@ -18,6 +18,12 @@ typedef PlanImport = ({
   DataCleanup cleanup,
 });
 
+/// Le fichier vient d'une version de l'application qui en a changé le format.
+class NewerPlanFileException extends FormatException {
+  const NewerPlanFileException()
+    : super('Fichier d\'une version plus récente.');
+}
+
 typedef PlanFileSaver = Future<bool> Function(
   String dialogTitle,
   String filename,
@@ -55,6 +61,7 @@ class PlanFileService {
   ) {
     try {
       final decoded = jsonDecode(source);
+      _rejectNewer(decoded, format);
       if (decoded is! Map ||
           decoded['format'] != format ||
           decoded['schemaVersion'] != schemaVersion ||
@@ -68,6 +75,14 @@ class PlanFileService {
       rethrow;
     } catch (_) {
       throw const FormatException(_invalidFile);
+    }
+  }
+
+  static void _rejectNewer(Object? decoded, String expectedFormat) {
+    if (decoded is! Map || decoded['format'] != expectedFormat) return;
+    final version = decoded['schemaVersion'];
+    if (version is int && version > schemaVersion) {
+      throw const NewerPlanFileException();
     }
   }
 
@@ -94,6 +109,7 @@ class PlanFileService {
           cleanup: single.cleanup,
         );
       }
+      _rejectNewer(decoded, backupFormat);
       if (decoded['schemaVersion'] != schemaVersion) {
         throw const FormatException('Version de sauvegarde inconnue.');
       }

@@ -410,10 +410,17 @@ class HomeScreen extends StatelessWidget {
           : '$done ${localizedDataCleanup(cleanup, l10n)}';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
-    } on FormatException {
+    } catch (error) {
+      // Toute erreur se dit, y compris un fichier déplacé ou refusé par le
+      // système : sinon l'appui sur « Importer » reste sans effet visible.
       if (!context.mounted) return;
+      final message = switch (error) {
+        NewerPlanFileException() => l10n.newerPlanFile,
+        FormatException() => l10n.invalidPlanFile,
+        _ => l10n.unreadableFile,
+      };
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.invalidPlanFile)));
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

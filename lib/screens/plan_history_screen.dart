@@ -115,7 +115,13 @@ class PlanHistoryScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final includeDetails = await askPdfDetails(context, l10n);
     if (includeDetails == null) return;
-    final preview = snapshot.toClassGroup(id: 'preview', name: classGroup.name);
+    final ClassGroup preview;
+    try {
+      preview = snapshot.toClassGroup(id: 'preview', name: classGroup.name);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.damagedArchive)));
+      return;
+    }
     try {
       await exportPdf(
         preview,
@@ -160,9 +166,14 @@ class PlanHistoryScreen extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    state.restorePlanSnapshot(classGroup, snapshot);
+    var message = l10n.archiveRestored;
+    try {
+      state.restorePlanSnapshot(classGroup, snapshot);
+    } catch (_) {
+      message = l10n.damagedArchive;
+    }
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.archiveRestored)));
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _delete(BuildContext context, PlanSnapshot snapshot) async {
