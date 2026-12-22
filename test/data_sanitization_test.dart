@@ -304,10 +304,10 @@ void main() {
         );
         final cancelled = PlanFileService(pickFile: () async => null);
 
-        final imported = await importing.importClassWithCleanup();
+        final imported = await importing.importFile();
 
         expect(imported?.cleanup.placesRemoved, 5);
-        expect(await cancelled.importClassWithCleanup(), isNull);
+        expect(await cancelled.importFile(), isNull);
       },
     );
   });

@@ -325,6 +325,25 @@ class AppState extends ChangeNotifier {
     return copy;
   }
 
+  /// Ajoute le contenu d'une sauvegarde complète à l'existant : rien n'est
+  /// remplacé. Les noms sont gardés, numérotés seulement s'ils sont déjà pris.
+  void restoreBackup(List<ClassGroup> backup, List<SavedRoom> rooms) {
+    for (final room in rooms) {
+      // La salle garde son identifiant quand il est libre : les classes de la
+      // sauvegarde qui en viennent y restent ainsi reliées.
+      final id = savedRoomById(room.id) == null ? room.id : newId();
+      savedRooms.add(SavedRoom(id: id, name: room.name, room: room.room));
+    }
+    for (final source in backup) {
+      final data = source.toJson()
+        ..['id'] = newId()
+        ..['name'] = _uniqueClassName(source.name);
+      classes.add(ClassGroup.fromJson(data));
+    }
+    if (rooms.isNotEmpty) _touchSavedRooms();
+    touch();
+  }
+
   String _restoredClassName(String sourceName, String snapshotLabel) {
     final base = snapshotLabel.isEmpty
         ? '$sourceName (copie)'

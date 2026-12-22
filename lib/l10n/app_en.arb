@@ -378,5 +378,9 @@
   "dataSection": "Data",
   "exportRecovery": "Export the recovery copy",
   "exportRecoveryDescription": "Original data set aside because it could not be read back in full.",
+  "exportAll": "Export all classes",
+  "exportAllDescription": "Classes and saved rooms in a single file, to import back from the home screen.",
+  "backupImported": "Backup imported. Classes added: {count}.",
+  "@backupImported": {"placeholders": {"count": {}}},
   "privacyExportWarning": "The file contains student names and details. Share it only with authorised people."
 }

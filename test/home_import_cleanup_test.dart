@@ -92,6 +92,23 @@ void main() {
     );
   });
 
+  testWidgets('une sauvegarde complète ajoute toutes ses classes', (
+    tester,
+  ) async {
+    final source = _class(dirty: false);
+    final state = await _importFrom(
+      tester,
+      source,
+      encoded: PlanFileService().encodeBackup([source, source], const []),
+    );
+
+    expect(state.classes, hasLength(2));
+    expect(
+      find.text('Sauvegarde importée. Classes ajoutées : 2.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('en anglais aussi', (tester) async {
     await _importFrom(tester, _class(dirty: true), locale: const Locale('en'));
 

@@ -93,7 +93,7 @@ void main() {
     final importing = PlanFileService(pickFile: () async => encoded);
     final cancelling = PlanFileService(pickFile: () async => null);
 
-    expect((await importing.importClass())?.name, '6ème B');
-    expect(await cancelling.importClass(), isNull);
+    expect((await importing.importFile())?.classes.single.name, '6ème B');
+    expect(await cancelling.importFile(), isNull);
   });
 }

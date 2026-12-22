@@ -392,15 +392,22 @@ class HomeScreen extends StatelessWidget {
   Future<void> _importPlanFile(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     try {
-      final imported = await _planFileService.importClassWithCleanup();
+      final imported = await _planFileService.importFile();
       if (imported == null || !context.mounted) return;
-      state.importClass(imported.classGroup);
+      if (imported.isBackup) {
+        state.restoreBackup(imported.classes, imported.savedRooms);
+      } else {
+        state.importClass(imported.classes.single);
+      }
       // Un fichier nettoyé à la lecture le dit : sans cela, des places ou des
       // règles disparaîtraient sans que personne sache pourquoi.
       final cleanup = imported.cleanup;
+      final done = imported.isBackup
+          ? l10n.backupImported(imported.classes.length)
+          : l10n.fileImported;
       final message = cleanup.isEmpty
-          ? l10n.fileImported
-          : '${l10n.fileImported} ${localizedDataCleanup(cleanup, l10n)}';
+          ? done
+          : '$done ${localizedDataCleanup(cleanup, l10n)}';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } on FormatException {

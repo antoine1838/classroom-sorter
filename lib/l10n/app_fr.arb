@@ -378,5 +378,9 @@
   "dataSection": "Données",
   "exportRecovery": "Exporter la copie de récupération",
   "exportRecoveryDescription": "Données d’origine mises de côté parce qu’elles n’ont pas pu être relues en entier.",
+  "exportAll": "Exporter toutes les classes",
+  "exportAllDescription": "Classes et salles enregistrées dans un seul fichier, à réimporter depuis l’accueil.",
+  "backupImported": "Sauvegarde importée. Classes ajoutées : {count}.",
+  "@backupImported": {"placeholders": {"count": {}}},
   "privacyExportWarning": "Le fichier contient les noms et informations des élèves. Partagez-le uniquement avec des personnes autorisées."
 }

@@ -252,4 +252,61 @@ void main() {
       expect(find.text('L’export a échoué. Réessayez.'), findsOneWidget);
     });
   });
+
+  testWidgets('toutes les classes s’exportent puis se réimportent', (t) async {
+    final saved = <(String, String)>[];
+    final service = PlanFileService(
+      saveFile: (_, name, bytes) async {
+        saved.add((name, utf8.decode(bytes)));
+        return true;
+      },
+    );
+    final state = AppState();
+    await state.init();
+    state.addClass('6ème A');
+    state.addSavedRoom('Labo', state.classes.single.room);
+    await state.flushPendingSaves();
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: appLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsScreen(state: state, planFileService: service),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final tile = find.text('Exporter toutes les classes');
+    await t.scrollUntilVisible(tile, 200);
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    await t.tap(
+      find.widgetWithText(FilledButton, 'Exporter toutes les classes'),
+    );
+    await t.pumpAndSettle();
+
+    expect(saved.single.$1, 'plan-de-classe-sauvegarde.planclasse');
+    final read = service.decodeFile(saved.single.$2);
+    state.restoreBackup(read.classes, read.savedRooms);
+    await state.flushPendingSaves();
+
+    expect(state.classes.map((c) => c.name), ['6ème A', '6ème A 2']);
+    expect(state.classes.map((c) => c.id).toSet(), hasLength(2));
+    expect(state.savedRooms.map((r) => r.id).toSet(), hasLength(2));
+  });
+
+  test('une sauvegarde abîmée ou d’une autre version est refusée', () {
+    final service = PlanFileService();
+    for (final source in [
+      '{"format":"plandeclasse.backup","schemaVersion":2}',
+      '{"format":"plandeclasse.backup","schemaVersion":1,"classes":[1]}',
+      'pas du JSON',
+    ]) {
+      expect(
+        () => service.decodeFile(source),
+        throwsFormatException,
+        reason: source,
+      );
+    }
+  });
 }

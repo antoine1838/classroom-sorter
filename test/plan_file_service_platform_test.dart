@@ -153,7 +153,7 @@ void main() {
       );
       FilePickerPlatform.instance = picker;
 
-      final imported = await service.importClass();
+      final imported = (await service.importFile())?.classes.single;
 
       expect(imported?.name, '6ème/B');
       expect(imported?.students.single.fullName, 'Léa');
@@ -164,7 +164,7 @@ void main() {
     test('rend nul quand l\'utilisateur annule', () async {
       FilePickerPlatform.instance = _FakeFilePicker();
 
-      expect(await PlanFileService().importClass(), isNull);
+      expect(await PlanFileService().importFile(), isNull);
     });
 
     test('refuse un fichier choisi qui n\'est pas un plan', () async {
@@ -172,7 +172,7 @@ void main() {
         picked: _PickedFile(Uint8List.fromList(utf8.encode('{"autre":1}'))),
       );
 
-      await expectLater(PlanFileService().importClass(), throwsFormatException);
+      await expectLater(PlanFileService().importFile(), throwsFormatException);
     });
 
     test(
@@ -190,7 +190,7 @@ void main() {
           picked: _PickedFile(withBom),
         );
 
-        final imported = await service.importClass();
+        final imported = (await service.importFile())?.classes.single;
 
         expect(imported?.name, '6ème/B');
       },
