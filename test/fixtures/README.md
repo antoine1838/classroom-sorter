@@ -34,10 +34,9 @@ contrairement à `demo_class_6emeb.json` — voir ci-dessus). Voir aussi la
 recette dans la mémoire de session `windows-prefs-storage` :
 
 1. Arrêter l'application (`Get-Process plandeclasse | Stop-Process -Force`).
-2. Lire `%APPDATA%\Antoine1838\Plan de classe\shared_preferences.json`,
-   parser la clé `flutter.plandeclasse_classes_v1` (une chaîne JSON), y
-   ajouter le contenu de ce fichier comme élément du tableau de classes
-   (sans écraser les classes existantes), réécrire en UTF-8 sans BOM.
+2. Lire `%APPDATA%\Antoine1838\Plan de classe\data\plandeclasse_classes_v1.json`
+   (un tableau JSON de classes), y ajouter le contenu de ce fichier comme
+   élément (sans écraser les classes existantes), réécrire en UTF-8 sans BOM.
 3. Relancer l'application.
 
 Utiliser **pwsh 7** (`pwsh.exe`), pas Windows PowerShell 5.1 (`powershell.exe`)

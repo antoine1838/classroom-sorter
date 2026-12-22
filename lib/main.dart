@@ -24,6 +24,7 @@ Future<void> configureEdgeToEdge() =>
 @visibleForTesting
 Future<void> bootstrapApp() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Repository.useDeviceStorage();
   await configureEdgeToEdge();
   await configureDesktopWindowAtStartup();
 }
