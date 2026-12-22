@@ -210,6 +210,20 @@ class Repository {
     );
   }
 
+  /// Les données d'origine mises de côté parce qu'elles étaient illisibles ou
+  /// incohérentes, réunies telles quelles dans un texte JSON ; `null` s'il n'y
+  /// en a pas.
+  Future<String?> loadRecoveryData() async {
+    final classes = await _store.read(_corruptKey);
+    final savedRooms = await _store.read(_savedRoomsCorruptKey);
+    if (classes == null && savedRooms == null) return null;
+    return jsonEncode({
+      'format': 'plandeclasse.recovery',
+      'classes': classes,
+      'savedRooms': savedRooms,
+    });
+  }
+
   Future<RepositoryLoadResult<List<T>>> _loadList<T>({
     required String key,
     required String backupKey,

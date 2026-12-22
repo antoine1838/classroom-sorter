@@ -375,5 +375,8 @@
   "importCleanedSnapshots": "{count, plural, one{1 archive illisible} other{{count} archives illisibles}}",
   "@importCleanedSnapshots": {"placeholders": {"count": {}}},
   "invalidPlanFile": "Ce fichier de classe est invalide ou n’est pas compatible.",
+  "dataSection": "Données",
+  "exportRecovery": "Exporter la copie de récupération",
+  "exportRecoveryDescription": "Données d’origine mises de côté parce qu’elles n’ont pas pu être relues en entier.",
   "privacyExportWarning": "Le fichier contient les noms et informations des élèves. Partagez-le uniquement avec des personnes autorisées."
 }
