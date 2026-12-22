@@ -10,6 +10,7 @@ import '../l10n/generated/app_localizations.dart';
 import '../models/classroom.dart';
 import '../services/plan_file_service.dart';
 import '../tutorial/tutorial_guide.dart';
+import '../widgets/privacy_export_dialog.dart';
 import '../widgets/text_prompt_dialog.dart';
 import '../widgets/unsaved_strip.dart';
 import 'class_editor_screen.dart';
@@ -241,7 +242,10 @@ class HomeScreen extends StatelessWidget {
         icon: const Icon(Icons.settings_outlined),
         tooltip: l10n.settings,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => SettingsScreen(state: state)),
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                SettingsScreen(state: state, planFileService: _planFileService),
+          ),
         ),
       ),
       IconButton(
@@ -371,7 +375,7 @@ class HomeScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     // Pris avant les attentes : un échec doit se dire même si l'écran a changé.
     final messenger = ScaffoldMessenger.of(context);
-    if (!await _confirmPrivacyExport(context)) return;
+    if (!await confirmPrivacyExport(context, l10n.exportPlanFile)) return;
     try {
       final exported = await _planFileService.exportClass(
         classGroup,
@@ -404,27 +408,6 @@ class HomeScreen extends StatelessWidget {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.invalidPlanFile)));
     }
-  }
-
-  Future<bool> _confirmPrivacyExport(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            content: Text(l10n.privacyExportWarning),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.exportPlanFile),
-              ),
-            ],
-          ),
-        ) ??
-        false;
   }
 
   Future<void> _addClass(BuildContext context) async {

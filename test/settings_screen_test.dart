@@ -1,5 +1,7 @@
 // Écran Réglages : le choix de vue Élèves doit se refléter dans l'état global
 // et être persisté (c'est le même réglage que le raccourci dans l'onglet Élèves).
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import 'package:plandeclasse/l10n/delegates.dart';
 import 'package:plandeclasse/l10n/generated/app_localizations.dart';
 import 'package:plandeclasse/models/student.dart';
 import 'package:plandeclasse/screens/settings_screen.dart';
+import 'package:plandeclasse/services/plan_file_service.dart';
 
 Future<AppState> _pump(WidgetTester tester) async {
   final state = AppState();
@@ -172,5 +175,81 @@ void main() {
     await _pump(t);
 
     expect(t.takeException(), isNull);
+  });
+
+  group('copie de récupération', () {
+    Future<List<(String, String)>> open(
+      WidgetTester tester, {
+      bool fail = false,
+    }) async {
+      final saved = <(String, String)>[];
+      final state = AppState();
+      await state.init();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: appLocalizationDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(
+            state: state,
+            planFileService: PlanFileService(
+              saveFile: (_, name, bytes) async {
+                if (fail) throw StateError('disque plein');
+                saved.add((name, utf8.decode(bytes)));
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return saved;
+    }
+
+    Future<void> export(WidgetTester tester) async {
+      final tile = find.text('Exporter la copie de récupération');
+      await tester.scrollUntilVisible(tile, 200);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Exporter la copie de récupération'),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('absente tant qu’aucune donnée n’a été mise de côté', (
+      t,
+    ) async {
+      await open(t);
+
+      expect(find.text('Données'), findsNothing);
+    });
+
+    testWidgets('exportée telle quelle, après avertissement', (t) async {
+      SharedPreferences.setMockInitialValues({
+        'plandeclasse_classes_v1': 'JSON cassé',
+      });
+      final saved = await open(t);
+
+      await export(t);
+
+      expect(saved.single.$1, 'plan-de-classe-recuperation.json');
+      expect(
+        (jsonDecode(saved.single.$2) as Map<String, dynamic>)['classes'],
+        'JSON cassé',
+      );
+      expect(find.text('Fichier exporté.'), findsOneWidget);
+    });
+
+    testWidgets('un échec est signalé', (t) async {
+      SharedPreferences.setMockInitialValues({
+        'plandeclasse_saved_rooms_v1': 'JSON cassé',
+      });
+      await open(t, fail: true);
+
+      await export(t);
+
+      expect(find.text('L’export a échoué. Réessayez.'), findsOneWidget);
+    });
   });
 }

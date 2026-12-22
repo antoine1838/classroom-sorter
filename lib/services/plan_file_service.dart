@@ -73,6 +73,14 @@ class PlanFileService {
     );
   }
 
+  /// Enregistre la copie de récupération telle qu'elle a été conservée.
+  Future<bool> exportRecovery(String content, {required String dialogTitle}) =>
+      _saveFile(
+        dialogTitle,
+        'plan-de-classe-recuperation.json',
+        Uint8List.fromList(utf8.encode(content)),
+      );
+
   static Future<bool> _saveWithPlatform(
     String dialogTitle,
     String filename,

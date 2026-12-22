@@ -551,6 +551,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Voir [Repository.loadRecoveryData]. Un stockage illisible ne donne rien à
+  /// exporter.
+  Future<String?> loadRecoveryData() async {
+    try {
+      return await _repo.loadRecoveryData();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Retente une sauvegarde complète après une erreur signalée à l'écran.
   void retryPersistence() {
     _classesDirty = true;

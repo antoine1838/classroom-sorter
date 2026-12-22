@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../models/student.dart';
+import '../services/plan_file_service.dart';
+import '../widgets/privacy_export_dialog.dart';
 import '../widgets/seat_grid.dart' show genderPaletteColors;
 
 /// Aperçu d'une palette (garçon, fille) pour le sélecteur ci-dessous. Doit
@@ -26,7 +28,13 @@ Widget _paletteIcon(GenderColorPalette palette) {
 
 class SettingsScreen extends StatelessWidget {
   final AppState state;
-  const SettingsScreen({super.key, required this.state});
+  final PlanFileService _planFileService;
+
+  SettingsScreen({
+    super.key,
+    required this.state,
+    PlanFileService? planFileService,
+  }) : _planFileService = planFileService ?? PlanFileService();
 
   @override
   Widget build(BuildContext context) {
@@ -148,11 +156,79 @@ class SettingsScreen extends StatelessWidget {
                 onSelectionChanged: (selection) =>
                     state.setThemePreference(selection.first),
               ),
+              _DataSection(state: state, planFileService: _planFileService),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Exports qui concernent toutes les données. Rien ne s'affiche tant qu'il n'y
+/// a rien à exporter.
+class _DataSection extends StatefulWidget {
+  const _DataSection({required this.state, required this.planFileService});
+
+  final AppState state;
+  final PlanFileService planFileService;
+
+  @override
+  State<_DataSection> createState() => _DataSectionState();
+}
+
+class _DataSectionState extends State<_DataSection> {
+  late final Future<String?> _recovery = widget.state.loadRecoveryData();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+    future: _recovery,
+    builder: (context, snapshot) {
+      final recovery = snapshot.data;
+      if (recovery == null) return const SizedBox.shrink();
+      final l10n = AppLocalizations.of(context)!;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 24),
+          Text(
+            l10n.dataSection,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.restore_page_outlined),
+            title: Text(l10n.exportRecovery),
+            subtitle: Text(l10n.exportRecoveryDescription),
+            onTap: () => _export(
+              context,
+              l10n.exportRecovery,
+              () => widget.planFileService.exportRecovery(
+                recovery,
+                dialogTitle: l10n.exportRecovery,
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  Future<void> _export(
+    BuildContext context,
+    String confirmLabel,
+    Future<bool> Function() export,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await confirmPrivacyExport(context, confirmLabel)) return;
+    try {
+      if (await export()) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.fileExported)));
+      }
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.exportFailed)));
+    }
   }
 }
 
