@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:plandeclasse/engine/seating_engine.dart';
 import 'package:plandeclasse/models/classroom.dart';
+import 'package:plandeclasse/models/room.dart';
+import 'package:plandeclasse/models/student.dart';
 
 const benchmarkFixturePath = 'test/fixtures/demo_class_varied_35.json';
 const benchmarkWarmupSeeds = [100, 101];
@@ -29,6 +31,55 @@ const benchmarkTimingSeeds = [
   19,
 ];
 const benchmarkP95RegressionThreshold = 0.20;
+
+/// Hausse tolérée du coût moyen : la moitié d'un voisinage à éviter.
+const benchmarkQualityTolerance = 6.0;
+
+/// Salles à moitié ou aux trois quarts pleines, tous les objectifs activés :
+/// celles où une recherche trop courte se voit. La fixture de temps, elle, ne
+/// révèle pas l'écart.
+const benchmarkQualityCases = [
+  (rows: 5, cols: 7, students: 28),
+  (rows: 10, cols: 12, students: 60),
+];
+
+ClassGroup benchmarkQualityClass(int rows, int cols, int students) =>
+    ClassGroup(
+      id: 'qualite',
+      name: 'Qualité',
+      room: Room(rows: rows, cols: cols),
+      students: [
+        for (var i = 0; i < students; i++)
+          Student(
+            id: 's$i',
+            gender: i.isEven ? Gender.fille : Gender.garcon,
+            level: Level.values[i % 3],
+            size: StudentSize.values[(i ~/ 2) % 3],
+            energy: i % 5 == 0 ? Energy.agite : Energy.calme,
+            poorEyesight: i % 8 == 3,
+          ),
+      ],
+      balance: BalanceSettings(
+        mixGender: true,
+        mixLevel: true,
+        separateAgites: true,
+        frontForPoorEyesight: true,
+        avoidTallInFrontOfShort: true,
+      ),
+    );
+
+/// Coût moyen des plans générés (plus bas = meilleur). Les graines étant
+/// fixées, il ne varie que si le moteur change.
+double measureSeatingQuality() {
+  var total = 0.0;
+  for (final (:rows, :cols, :students) in benchmarkQualityCases) {
+    for (final seed in benchmarkTimingSeeds) {
+      final cls = benchmarkQualityClass(rows, cols, students);
+      total += SeatingEngine(cls, seed: seed).generate().score;
+    }
+  }
+  return total / (benchmarkQualityCases.length * benchmarkTimingSeeds.length);
+}
 
 class BenchmarkStats {
   const BenchmarkStats({
@@ -81,6 +132,7 @@ class SeatingEngineBenchmarkReport {
     required this.generateUnplaced,
     required this.evaluatePlaces,
     required this.evaluateUnplaced,
+    this.quality,
   });
 
   factory SeatingEngineBenchmarkReport.fromJson(Map<String, dynamic> json) {
@@ -100,6 +152,7 @@ class SeatingEngineBenchmarkReport {
       generateUnplaced: generateCorrectness['unplaced'] as int,
       evaluatePlaces: evaluateCorrectness['places'] as int,
       evaluateUnplaced: evaluateCorrectness['unplaced'] as int,
+      quality: (metrics['quality'] as num?)?.toDouble(),
     );
   }
 
@@ -111,16 +164,24 @@ class SeatingEngineBenchmarkReport {
   final int evaluatePlaces;
   final int evaluateUnplaced;
 
+  /// Voir [measureSeatingQuality] ; `null` pour un rapport d'une version qui ne
+  /// la mesurait pas.
+  final double? quality;
+
   Map<String, Object> toJson() => {
     'schemaVersion': 1,
     'fixturePath': fixturePath,
     'config': {
       'warmupSeeds': benchmarkWarmupSeeds,
       'timingSeeds': benchmarkTimingSeeds,
-      'restarts': 40,
-      'iterations': 1000,
+      'restarts': SeatingEngine.defaultRestarts,
+      'iterations': SeatingEngine.defaultIterations,
     },
-    'metrics': {'generate': generate.toJson(), 'evaluate': evaluate.toJson()},
+    'metrics': {
+      'generate': generate.toJson(),
+      'evaluate': evaluate.toJson(),
+      'quality': ?quality,
+    },
     'correctness': {
       'generate': {'places': generatePlaces, 'unplaced': generateUnplaced},
       'evaluate': {'places': evaluatePlaces, 'unplaced': evaluateUnplaced},
@@ -162,6 +223,7 @@ SeatingEngineBenchmarkReport runSeatingEngineBenchmark({
     generateUnplaced: generation.unplacedStudentIds.length,
     evaluatePlaces: evaluation!.assignment.length,
     evaluateUnplaced: evaluation.unplacedStudentIds.length,
+    quality: measureSeatingQuality(),
   );
 }
 
@@ -172,6 +234,17 @@ bool hasP95Regression({
 }) {
   _verifyComparable(baseline, current);
   return current.generate.p95Us > baseline.generate.p95Us * (1 + threshold);
+}
+
+/// Faux quand la référence ne mesurait pas encore la qualité.
+bool hasQualityRegression({
+  required SeatingEngineBenchmarkReport baseline,
+  required SeatingEngineBenchmarkReport current,
+}) {
+  final before = baseline.quality;
+  final after = current.quality;
+  if (before == null || after == null) return false;
+  return after > before + benchmarkQualityTolerance;
 }
 
 void verifyBenchmarkCorrectness(SeatingEngineBenchmarkReport report) {

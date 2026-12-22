@@ -166,6 +166,11 @@ class SeatingEngine {
   static const double _initialTemp = 150.0;
   static const double _coolingRate = 0.995;
 
+  // Peu de redémarrages, mais longs : à nombre total d'itérations égal, une
+  // recherche courte n'a pas le temps de se stabiliser.
+  static const int defaultRestarts = 8;
+  static const int defaultIterations = 5000;
+
   SeatingEngine(this.cls, {int? seed}) : _rng = Random(seed) {
     _seats = cls.room.seatKeys;
     _byId = {for (final s in cls.students) s.id: s};
@@ -195,7 +200,10 @@ class SeatingEngine {
   }
 
   /// Génère un plan. [seed] non fourni => résultat différent à chaque appel.
-  PlanResult generate({int restarts = 40, int iterations = 1000}) {
+  PlanResult generate({
+    int restarts = defaultRestarts,
+    int iterations = defaultIterations,
+  }) {
     // 1) Places imposées obligatoires, gérées par « épinglage ». Les places
     // imposées souples restent libres : elles sont optimisées par le recuit.
     final pinning = _pinHardFixedSeats();
@@ -262,7 +270,7 @@ class SeatingEngine {
   /// déplacer ce biais — l'écart dépend alors du coefficient choisi — alors
   /// qu'un tirage uniforme est neutre par construction, quel que soit le
   /// barème. Il est fait une seule fois par génération (pas par redémarrage :
-  /// garder le meilleur des 40 le réintroduirait).
+  /// garder le meilleur des redémarrages le réintroduirait).
   ///
   /// Seule entorse à l'uniformité : les élèves visés par une règle OBLIGATOIRE
   /// ne sont écartés qu'en dernier recours, quand il n'y a pas assez d'élèves
@@ -384,7 +392,13 @@ class SeatingEngine {
     final best = Map<String, String>.of(current);
     double temp = _initialTemp;
 
-    for (var it = 0; it < iterations && slots >= 2; it++) {
+    // La température baisse à chaque itération, mouvement tiré ou non : sinon
+    // une salle très vide (beaucoup de tirages sans effet) refroidit à peine.
+    for (
+      var it = 0;
+      it < iterations && slots >= 2;
+      it++, temp *= _coolingRate
+    ) {
       final i = _rng.nextInt(slots);
       final j = _rng.nextInt(slots);
       final lo = min(i, j);
@@ -404,7 +418,6 @@ class SeatingEngine {
       } else {
         _swapSlots(current, freeStudents, emptySeats, lo, hi); // annuler
       }
-      temp *= _coolingRate; // refroidissement
     }
 
     return (best: best, cost: bestCost);

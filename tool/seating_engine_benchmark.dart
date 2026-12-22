@@ -25,6 +25,9 @@ void main(List<String> args) {
     'Générer (ms) : ${_describe(report.generate)}; '
     'Valider (ms) : ${_describe(report.evaluate)}',
   );
+  stdout.writeln(
+    'Coût moyen des plans : ${report.quality!.toStringAsFixed(1)}',
+  );
 
   if (options.comparePath == null) return;
   final baseline = SeatingEngineBenchmarkReport.fromJson(
@@ -44,6 +47,10 @@ void main(List<String> args) {
   );
   if (regression) {
     stderr.writeln('Régression de performance détectée.');
+    exitCode = 1;
+  }
+  if (hasQualityRegression(baseline: baseline, current: report)) {
+    stderr.writeln('Régression de la qualité des plans détectée.');
     exitCode = 1;
   }
 }

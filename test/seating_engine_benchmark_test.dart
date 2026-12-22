@@ -6,8 +6,9 @@ import 'package:plandeclasse/models/classroom.dart';
 
 import '../tool/seating_engine_benchmark_lib.dart';
 
-SeatingEngineBenchmarkReport _report({required int p95Us}) =>
+SeatingEngineBenchmarkReport _report({required int p95Us, double? quality}) =>
     SeatingEngineBenchmarkReport(
+      quality: quality,
       fixturePath: benchmarkFixturePath,
       generate: BenchmarkStats(
         minUs: 100,
@@ -68,5 +69,28 @@ void main() {
     expect(decoded.generate.p95Us, 100);
     expect(decoded.generatePlaces, 35);
     expect(() => verifyBenchmarkCorrectness(decoded), returnsNormally);
+  });
+
+  test('la régression de qualité compare les coûts moyens', () {
+    bool regression(double? before, double? after) => hasQualityRegression(
+      baseline: _report(p95Us: 100, quality: before),
+      current: _report(p95Us: 100, quality: after),
+    );
+
+    expect(regression(2, 8), isFalse);
+    expect(regression(2, 9), isTrue);
+    expect(regression(null, 500), isFalse, reason: 'référence sans mesure');
+    expect(
+      SeatingEngineBenchmarkReport.fromJson(
+        _report(p95Us: 100, quality: 2.5).toJson(),
+      ).quality,
+      2.5,
+    );
+  });
+
+  // Avec 40 redémarrages de 1000 itérations, ce coût dépassait largement la
+  // limite.
+  test('les plans restent bons à moitié vide comme presque pleine', () {
+    expect(measureSeatingQuality(), lessThan(5));
   });
 }

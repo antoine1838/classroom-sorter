@@ -384,8 +384,12 @@ jobs:
               print("Le benchmark n'a pas produit les deux rapports.")
               raise SystemExit(0)
 
-          baseline = read(os.environ["BASELINE"])["metrics"]["generate"]
-          current = read(os.environ["CURRENT"])["metrics"]["generate"]
+          reports = [read(os.environ[name])["metrics"] for name in ("BASELINE", "CURRENT")]
+          baseline, current = (metrics["generate"] for metrics in reports)
+          before, after = (
+              f"{metrics['quality']:.1f}" if "quality" in metrics else "non mesuré"
+              for metrics in reports
+          )
           ratio = current["p95Us"] / baseline["p95Us"]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write("## Performance du moteur de placement\n\n")
@@ -393,7 +397,8 @@ jobs:
               summary.write("| --- | ---: | ---: |\n")
               summary.write(f"| `main` | {baseline['medianUs'] / 1000:.1f} ms | {baseline['p95Us'] / 1000:.1f} ms |\n")
               summary.write(f"| PR | {current['medianUs'] / 1000:.1f} ms | {current['p95Us'] / 1000:.1f} ms |\n\n")
-              summary.write(f"P95 PR / main : **{ratio:.1%}** (seuil : **120.0%**).\n")
+              summary.write(f"P95 PR / main : **{ratio:.1%}** (seuil : **120.0%**).\n\n")
+              summary.write(f"Coût moyen des plans (plus bas = meilleur) : `main` {before}, PR {after}.\n")
           PY
 
       - name: Archiver les rapports de performance
