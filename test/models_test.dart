@@ -190,7 +190,7 @@ void main() {
         hard: false,
       );
 
-      final back = Rule.fromJson(r.toJson());
+      final back = Rule.tryFromJson(r.toJson())!;
 
       expect(back.id, r.id);
       expect(back.type, r.type);
@@ -202,17 +202,32 @@ void main() {
       expect(back.hard, r.hard);
     });
 
-    test('type inconnu retombe sur « séparer », défauts sûrs', () {
-      final r = Rule.fromJson({
+    test('champs absents : défauts sûrs', () {
+      final r = Rule.tryFromJson({
         'id': 'r',
-        'type': 'sortilege',
+        'type': 'separate',
         'studentAId': 'a',
-      });
+      })!;
 
-      expect(r.type, RuleType.separate);
       expect(r.studentBId, isNull);
       expect(r.frontRows, 1);
       expect(r.hard, isTrue, reason: 'une règle est obligatoire par défaut');
+    });
+
+    test('un type inconnu est écarté et compté, pas deviné', () {
+      final read = ClassGroup.fromJsonWithCleanup({
+        'id': 'c',
+        'students': [
+          {'id': 'a'},
+        ],
+        'rules': [
+          {'id': 'r', 'type': 'sortilege', 'studentAId': 'a'},
+          {'id': 's', 'type': 'frontZone', 'studentAId': 'a'},
+        ],
+      });
+
+      expect(read.classGroup.rules.map((r) => r.id), ['s']);
+      expect(read.cleanup.rulesRemoved, 1);
     });
   });
 
