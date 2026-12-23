@@ -120,6 +120,7 @@ class _RulesTab extends StatelessWidget {
         for (final r in cls.rules)
           Card(
             child: ListTile(
+              onTap: () => _editRule(context, r),
               leading: Icon(
                 r.hard ? Icons.lock : Icons.tune,
                 color: r.hard ? Colors.red.shade400 : Colors.orange.shade600,
@@ -131,6 +132,7 @@ class _RulesTab extends StatelessWidget {
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
+                tooltip: l10n.deleteRule,
                 onPressed: () => _deleteRule(context, r),
               ),
             ),
@@ -154,20 +156,33 @@ class _RulesTab extends StatelessWidget {
   }
 
   Future<void> _addRule(BuildContext context) async {
-    final l10n = _l10n(context);
-    final rule = await showDialog<Rule>(
-      context: context,
-      builder: (_) => _RuleFormDialog(cls: cls, l10n: l10n),
-    );
+    final rule = await _askRule(context);
     if (rule == null) return;
     _ops.addRule(rule);
+  }
+
+  Future<void> _editRule(BuildContext context, Rule previous) async {
+    final rule = await _askRule(context, initial: previous);
+    if (rule == null) return;
+    _ops.replaceRule(previous, rule);
+  }
+
+  Future<Rule?> _askRule(BuildContext context, {Rule? initial}) {
+    final l10n = _l10n(context);
+    return showDialog<Rule>(
+      context: context,
+      builder: (_) => _RuleFormDialog(cls: cls, l10n: l10n, initial: initial),
+    );
   }
 }
 
 class _RuleFormDialog extends StatefulWidget {
   final ClassGroup cls;
   final AppLocalizations l10n;
-  const _RuleFormDialog({required this.cls, required this.l10n});
+
+  /// La règle à modifier, ou `null` pour en créer une.
+  final Rule? initial;
+  const _RuleFormDialog({required this.cls, required this.l10n, this.initial});
 
   @override
   State<_RuleFormDialog> createState() => _RuleFormDialogState();
@@ -191,6 +206,16 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
     final students = _sortedStudents();
     _studentA = students.isNotEmpty ? students.first.id : null;
     _studentB = students.length > 1 ? students[1].id : null;
+
+    final rule = widget.initial;
+    if (rule == null) return;
+    _type = rule.type;
+    _studentA = rule.studentAId;
+    _studentB = rule.studentBId ?? _studentB;
+    _row = (rule.seatRow ?? 0).clamp(0, widget.cls.room.rows - 1);
+    _col = (rule.seatCol ?? 0).clamp(0, widget.cls.room.cols - 1);
+    _frontRows = rule.frontRows;
+    _hard = rule.hard;
   }
 
   @override
@@ -207,7 +232,9 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
     ];
 
     return AlertDialog(
-      title: Text(widget.l10n.newRule),
+      title: Text(
+        widget.initial == null ? widget.l10n.newRule : widget.l10n.editRule,
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -332,7 +359,9 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
         ),
         FilledButton(
           onPressed: () => _submit(context),
-          child: Text(widget.l10n.add),
+          child: Text(
+            widget.initial == null ? widget.l10n.add : widget.l10n.save,
+          ),
         ),
       ],
     );
@@ -350,23 +379,54 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
       _snack(context, widget.l10n.disabledSeat);
       return;
     }
-    Navigator.pop(
-      context,
-      Rule(
-        id: newId(),
-        type: _type,
-        studentAId: _studentA!,
-        studentBId: _type.needsSecondStudent ? _studentB : null,
-        seatRow: _type == RuleType.fixedSeat ? _row : null,
-        seatCol: _type == RuleType.fixedSeat ? _col : null,
-        frontRows: _frontRows,
-        hard: _hard,
-      ),
+    final rule = Rule(
+      id: widget.initial?.id ?? newId(),
+      type: _type,
+      studentAId: _studentA!,
+      studentBId: _type.needsSecondStudent ? _studentB : null,
+      seatRow: _type == RuleType.fixedSeat ? _row : null,
+      seatCol: _type == RuleType.fixedSeat ? _col : null,
+      frontRows: _frontRows,
+      hard: _hard,
     );
+    final found = findRuleConflict(widget.cls.rules, rule, widget.cls.room);
+    if (found != null) {
+      _snack(context, switch (found.conflict) {
+        RuleConflict.duplicate => widget.l10n.duplicateRule,
+        RuleConflict.opposite => widget.l10n.oppositeRule,
+        RuleConflict.awayFromBoard => widget.l10n.seatAwayFromBoard,
+        RuleConflict.farApart => widget.l10n.seatsTooFarApart,
+        RuleConflict.tooClose => widget.l10n.seatsNextToEachOther,
+        RuleConflict.seatTaken => widget.l10n.seatAlreadyImposed(
+          widget.cls.studentById(found.other.studentAId)?.fullName ?? '?',
+        ),
+      });
+      return;
+    }
+    if (_makesRulesImpossible(rule)) {
+      _snack(context, widget.l10n.impossibleRule);
+      return;
+    }
+    Navigator.pop(context, rule);
+  }
+
+  /// Des règles déjà impossibles entre elles ne bloquent pas un ajout étranger.
+  bool _makesRulesImpossible(Rule rule) {
+    if (!rule.hard) return false;
+    final others = [
+      for (final r in widget.cls.rules)
+        if (r.id != rule.id) r,
+    ];
+    final room = widget.cls.room;
+    return !rulesAreSatisfiable([...others, rule], room) &&
+        rulesAreSatisfiable(others, room);
   }
 
   void _snack(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    // Sans attendre la barre précédente : le message doit suivre le geste.
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 }
 
