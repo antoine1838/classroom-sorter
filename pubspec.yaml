@@ -37,6 +37,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
+  characters: ^1.4.0
   shared_preferences: ^2.5.5
   path_provider: ^2.1.5
   window_manager: ^0.7.2
