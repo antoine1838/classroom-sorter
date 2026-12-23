@@ -132,6 +132,12 @@ class ClassGroupOps {
     commit();
   }
 
+  /// Remplace [previous] par [rule] sans changer sa place dans la liste.
+  void replaceRule(Rule previous, Rule rule) {
+    cls.rules[cls.rules.indexOf(previous)] = rule;
+    commit();
+  }
+
   void removeRule(Rule rule) {
     cls.rules.remove(rule);
     commit();

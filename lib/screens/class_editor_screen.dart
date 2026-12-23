@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../actions/class_group_ops.dart';
 import '../app_state.dart';
+import '../engine/rule_feasibility.dart';
 import '../engine/plan_evaluation_signature.dart';
 import '../engine/plan_generation.dart';
 import '../engine/plan_issue.dart';

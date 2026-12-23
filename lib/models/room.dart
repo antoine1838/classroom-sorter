@@ -165,6 +165,17 @@ class Room {
     return false;
   }
 
+  /// « Voisines » = deux places orthogonalement adjacentes (gauche, droite,
+  /// devant, derrière), sans diagonale. Un couloir de colonne coupe le lien
+  /// horizontal, un couloir de rang le lien devant/derrière.
+  bool areNeighbors((int, int) a, (int, int) b) {
+    final (r1, c1) = a;
+    final (r2, c2) = b;
+    if (!isSeat(r1, c1) || !isSeat(r2, c2)) return false;
+    if ((r1 - r2).abs() + (c1 - c2).abs() != 1) return false;
+    return !colAisleBetween(c1, c2) && !rowAisleBetween(r1, r2);
+  }
+
   /// Supprime les couloirs devenus hors grille (après réduction des colonnes).
   void pruneColAisles() => colAisles.removeWhere((c) => c < 0 || c >= cols - 1);
 

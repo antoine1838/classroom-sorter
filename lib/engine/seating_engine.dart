@@ -175,27 +175,19 @@ class SeatingEngine {
     _seats = cls.room.seatKeys;
     _byId = {for (final s in cls.students) s.id: s};
     _frontHalfRows = (cls.room.rows / 2).ceil();
-    // « Voisins » = places orthogonalement adjacentes (gauche, droite, devant,
-    // derrière). Pas de diagonale. Un couloir de colonne coupe le lien
-    // horizontal, un couloir de rang coupe le lien devant/derrière — mais ni
-    // l'un ni l'autre ne coupe la ligne de vue vers le tableau (une allée
-    // d'un mètre n'empêche pas un grand élève de gêner la vue de celui situé
-    // juste après elle) : voir [_tallInFrontOfShortCount], qui ignore
-    // volontairement les couloirs.
+    // Voisinage : voir [Room.areNeighbors]. Les couloirs ne coupent pas la
+    // ligne de vue vers le tableau (une allée d'un mètre n'empêche pas un grand
+    // élève de gêner la vue de celui situé juste après elle) : voir
+    // [_tallInFrontOfShortCount], qui les ignore volontairement.
     const dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)];
     _neighbors = {};
     for (final k in _seats) {
       final (r, c) = Room.parse(k);
-      final set = <String>{};
-      for (final (dr, dc) in dirs) {
-        final nr = r + dr;
-        final nc = c + dc;
-        if (!cls.room.isSeat(nr, nc)) continue;
-        if (dc != 0 && cls.room.colAisleBetween(c, nc)) continue;
-        if (dr != 0 && cls.room.rowAisleBetween(r, nr)) continue;
-        set.add(Room.keyOf(nr, nc));
-      }
-      _neighbors[k] = set;
+      _neighbors[k] = {
+        for (final (dr, dc) in dirs)
+          if (cls.room.areNeighbors((r, c), (r + dr, c + dc)))
+            Room.keyOf(r + dr, c + dc),
+      };
     }
   }
 
