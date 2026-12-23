@@ -451,7 +451,7 @@ class _RoomLayoutDialogState extends State<_RoomLayoutDialog> {
 
   List<SavedRoom> get _sortedSavedRooms =>
       [...widget.state.savedRooms]
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        ..sort((a, b) => compareNames(a.name, b.name));
 
   /// Choix exclusif à puces qui se répartissent sur plusieurs lignes selon
   /// la largeur disponible, plutôt que de comprimer leur texte (issue #26).

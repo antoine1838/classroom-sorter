@@ -105,6 +105,53 @@ void main() {
     });
   });
 
+  group('étiquettes sans nom de famille ou hors alphabet simple', () {
+    Map<String, String> labels(List<(String, String)> names) =>
+        disambiguatedInitials([
+          for (final (i, (first, last)) in names.indexed)
+            Student(id: '$i', firstName: first, lastName: last),
+        ]);
+
+    test('le prénom s’allonge quand le nom manque', () {
+      expect(labels([('Marie', ''), ('marc', ''), ('Mathis', '')]).values, [
+        'Mari',
+        'Marc',
+        'Math',
+      ]);
+    });
+
+    test('même nom de famille : le prénom départage', () {
+      expect(labels([('Marie', 'Dupont'), ('Marc', 'Dupont')]).values, [
+        'Mari.D',
+        'Marc.D',
+      ]);
+    });
+
+    test('homonymie complète : on s’arrête', () {
+      expect(labels([('Marie', ''), ('Marie', '')]).values, ['Marie', 'Marie']);
+    });
+
+    test('emoji et accent décomposé restent entiers', () {
+      expect(Student(id: '1', firstName: '🦊 Léo').initials, '🦊');
+      expect(Student(id: '1', firstName: 'E\u0301mile').initials, 'E\u0301');
+    });
+
+    test('le tri ignore les accents', () {
+      final list = [
+        for (final name in ['Zola', 'Étienne', 'Emile', 'Émile', 'E\u0301a'])
+          Student(id: name, lastName: name),
+      ]..sort(compareStudentsByName);
+
+      expect(list.map((s) => s.id), [
+        'E\u0301a',
+        'Emile',
+        'Émile',
+        'Étienne',
+        'Zola',
+      ]);
+    });
+  });
+
   group('compareStudentsByName', () {
     test('trie par nom de famille, puis par prénom', () {
       final list = [

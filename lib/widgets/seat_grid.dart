@@ -1491,7 +1491,7 @@ class _PlanGridState extends State<PlanGrid> {
           ),
           if (lastInitial.isNotEmpty)
             Text(
-              '${lastInitial[0].toUpperCase()}.',
+              '${lastInitial.characters.first.toUpperCase()}.',
               maxLines: 1,
               style: TextStyle(
                 fontSize: metrics.nameFontSize * 0.8,

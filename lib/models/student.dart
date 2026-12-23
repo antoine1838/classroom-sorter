@@ -1,6 +1,10 @@
 /// Un élève et ses attributs utiles à l'affectation.
 library;
 
+import 'package:characters/characters.dart';
+
+import 'sort_key.dart';
+
 enum Gender { fille, garcon, autre }
 
 /// Palette du liseré de genre sur la carte de place (voir [Gender]). Plusieurs
@@ -59,8 +63,8 @@ class Student {
   String get initials {
     final f = firstName.trim();
     final l = lastName.trim();
-    final s = '${f.isNotEmpty ? f[0] : ''}${l.isNotEmpty ? l[0] : ''}'
-        .toUpperCase();
+    // Par caractère affiché : `[0]` couperait un emoji ou un accent décomposé.
+    final s = '${f.characters.take(1)}${l.characters.take(1)}'.toUpperCase();
     return s.isEmpty ? '?' : s;
   }
 
@@ -108,7 +112,9 @@ class Student {
 /// Deux élèves peuvent partager leurs initiales — « Marie Dupont » et « Marc
 /// Durand » donnent tous deux `MD`, ce qui ne désigne personne. On allonge donc
 /// le nom de famille lettre à lettre pour les seuls groupes en conflit :
-/// `M.Du` / `M.Da`, puis `M.Dup` / `M.Dur` s'il le faut.
+/// `M.Du` / `M.Da`, puis `M.Dup` / `M.Dur` s'il le faut. Sans nom de famille,
+/// c'est le prénom qu'on allonge (`Mari` / `Marc`), comme pour deux élèves de
+/// même nom (`Mari.D` / `Marc.D`).
 ///
 /// En cas d'homonymie complète on s'arrête : deux « Marie Dupont » sont
 /// réellement indiscernables sur une case, et c'est le détail de l'élève qui
@@ -116,44 +122,76 @@ class Student {
 Map<String, String> disambiguatedInitials(List<Student> students) {
   final labels = <String, String>{for (final s in students) s.id: s.initials};
 
-  // Groupe les élèves par étiquette, et n'allonge que là où ça collide.
-  final byLabel = <String, List<Student>>{};
-  for (final s in students) {
-    (byLabel[labels[s.id]!] ??= []).add(s);
-  }
-
-  for (final group in byLabel.values) {
-    if (group.length < 2) continue;
-    for (var keep = 2; ; keep++) {
-      final attempt = {for (final s in group) s.id: _longerLabel(s, keep)};
-      final distinct = attempt.values.toSet().length == group.length;
-      // Plus rien à allonger : les noms restants sont identiques.
-      final exhausted = group.every((s) => s.lastName.trim().length <= keep);
-      if (distinct || exhausted) {
-        labels.addAll(attempt);
-        break;
-      }
+  // N'allonge que là où ça collide.
+  for (final group in _collisions(students, labels)) {
+    labels.addAll(
+      _lengthen(
+        group,
+        _longerLabel,
+        (s) => s.lastName.trim().isEmpty ? s.firstName : s.lastName,
+      ),
+    );
+    for (final namesakes in _collisions(group, labels)) {
+      if (namesakes.any((s) => s.lastName.trim().isEmpty)) continue;
+      labels.addAll(_lengthen(namesakes, _longerFirstName, (s) => s.firstName));
     }
   }
 
   return labels;
 }
 
+/// Les élèves qui portent la même étiquette qu'un autre, groupe par groupe.
+Iterable<List<Student>> _collisions(
+  List<Student> students,
+  Map<String, String> labels,
+) {
+  final byLabel = <String, List<Student>>{};
+  for (final s in students) {
+    (byLabel[labels[s.id]!] ??= []).add(s);
+  }
+  return byLabel.values.where((group) => group.length > 1);
+}
+
+/// Allonge les étiquettes de [group] jusqu'à les distinguer, ou jusqu'à épuiser
+/// la partie du nom désignée par [part].
+Map<String, String> _lengthen(
+  List<Student> group,
+  String Function(Student, int) label,
+  String Function(Student) part,
+) {
+  for (var keep = 2; ; keep++) {
+    final attempt = {for (final s in group) s.id: label(s, keep)};
+    final distinct = attempt.values.toSet().length == group.length;
+    final exhausted = group.every(
+      (s) => part(s).trim().characters.length <= keep,
+    );
+    if (distinct || exhausted) return attempt;
+  }
+}
+
 /// Initiale du prénom + [keep] premières lettres du nom : `M.Du`.
 String _longerLabel(Student s, int keep) {
   final f = s.firstName.trim();
   final l = s.lastName.trim();
-  if (l.isEmpty) return s.initials;
-  final head = l.length <= keep ? l : l.substring(0, keep);
-  final capitalised = head[0].toUpperCase() + head.substring(1).toLowerCase();
-  if (f.isEmpty) return capitalised;
-  return '${f[0].toUpperCase()}.$capitalised';
+  if (l.isEmpty) return f.isEmpty ? s.initials : _head(f, keep);
+  if (f.isEmpty) return _head(l, keep);
+  return '${_head(f, 1)}.${_head(l, keep)}';
 }
 
-/// Trie par nom de famille puis prénom, insensible à la casse.
+/// [keep] premières lettres du prénom + initiale du nom : `Mari.D`.
+String _longerFirstName(Student s, int keep) =>
+    '${_head(s.firstName.trim(), keep)}.${_head(s.lastName.trim(), 1)}';
+
+/// Les [keep] premiers caractères, avec une majuscule à l'initiale.
+String _head(String text, int keep) {
+  final head = text.characters.take(keep);
+  return '${head.take(1).toString().toUpperCase()}'
+      '${head.skip(1).toString().toLowerCase()}';
+}
+
+/// Trie par nom de famille puis prénom, sans tenir compte de la casse ni des
+/// accents.
 int compareStudentsByName(Student a, Student b) {
-  final byLast = a.lastName.toLowerCase().compareTo(b.lastName.toLowerCase());
-  return byLast != 0
-      ? byLast
-      : a.firstName.toLowerCase().compareTo(b.firstName.toLowerCase());
+  final byLast = compareNames(a.lastName, b.lastName);
+  return byLast != 0 ? byLast : compareNames(a.firstName, b.firstName);
 }
