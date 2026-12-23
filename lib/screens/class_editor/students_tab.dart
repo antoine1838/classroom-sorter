@@ -270,6 +270,23 @@ mixin _StudentsMatrixMixin<T extends StatefulWidget> on State<T> {
   double _headerHeightFor(bool compact);
   Widget _buildAttrRow(ColorScheme cs, Student s, int i);
 
+  /// La taille de texte du système, plafonnée pour que chaque libellé
+  /// d'en-tête tienne encore dans sa colonne. Le plafond est commun à tous,
+  /// pour garder une seule ligne de base, et ne descend jamais sous la taille
+  /// normale.
+  TextScaler _headerScaler(TextStyle? style, List<double> widths) {
+    var limit = double.infinity;
+    for (var g = 0; g < _fields.length; g++) {
+      final tp = TextPainter(
+        text: TextSpan(text: _fields[g].label, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      limit = min(limit, (widths[g] - 4) / tp.width);
+    }
+    return MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: max(1, limit));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -424,7 +441,14 @@ mixin _StudentsMatrixMixin<T extends StatefulWidget> on State<T> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(l10n.student, style: style),
+                  Flexible(
+                    child: Text(
+                      l10n.student,
+                      style: style,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   Icon(
                     Icons.sort_by_alpha,
@@ -594,6 +618,7 @@ class _StudentsTabCompactState extends State<_StudentsTabCompact>
     final tp = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     return (tp.width + 4).clamp(_kCellMinW, _kCellW);
   }
@@ -677,6 +702,7 @@ class _StudentsTabCompactState extends State<_StudentsTabCompact>
     // « Énergie » dépasse alors la largeur max d'une colonne ([_kCellW]) —
     // le clamp de _minColWidth la tronquait quand même (voir _computeWidths).
     final attrHeadStyle = style?.copyWith(fontSize: 8.5);
+    final headScaler = _headerScaler(attrHeadStyle, _colWidths);
     for (var g = 0; g < _fields.length; g++) {
       if (g > 0) out.add(_vSep(cs));
       final field = _fields[g];
@@ -691,6 +717,7 @@ class _StudentsTabCompactState extends State<_StudentsTabCompact>
                 child: Text(
                   field.label,
                   style: attrHeadStyle,
+                  textScaler: headScaler,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -900,6 +927,9 @@ class _StudentsTabCompleteState extends State<_StudentsTabComplete>
 
   List<Widget> _groupHeaderCells(ColorScheme cs, TextStyle? style) {
     final out = <Widget>[];
+    final headScaler = _headerScaler(style, [
+      for (final f in _fields) (f.values.length - 1) * _cellW,
+    ]);
     for (var g = 0; g < _fields.length; g++) {
       if (g > 0) out.add(_vSep(cs));
       // -1 : pas de colonne pour la valeur par défaut du champ.
@@ -910,6 +940,8 @@ class _StudentsTabCompleteState extends State<_StudentsTabComplete>
             child: Text(
               _fields[g].label,
               style: style,
+              textScaler: headScaler,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
