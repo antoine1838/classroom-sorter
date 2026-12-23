@@ -72,13 +72,20 @@ class _PlanTabState extends State<_PlanTab> with AutomaticKeepAliveClientMixin {
 
     try {
       final generated = await widget.planGenerator(cls);
-      if (!mounted ||
-          !shouldApplyGeneratedPlan(
-            requestSignature: signature,
-            currentSignature: planEvaluationSignature(cls),
-            requestToken: token,
-            currentToken: _generationToken,
-          )) {
+      if (!mounted) return;
+      if (!shouldApplyGeneratedPlan(
+        requestSignature: signature,
+        currentSignature: planEvaluationSignature(cls),
+        requestToken: token,
+        currentToken: _generationToken,
+      )) {
+        // Une demande plus récente répondra ; sinon, dire pourquoi rien ne
+        // vient.
+        if (token == _generationToken) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_l10n(context).generationOutdated)),
+          );
+        }
         return;
       }
 

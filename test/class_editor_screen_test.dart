@@ -1348,6 +1348,10 @@ void main() {
 
       expect(cls.assignment, isEmpty);
       expect(find.byKey(kReportButtonKey), findsNothing);
+      expect(
+        find.textContaining('La classe a changé pendant le calcul'),
+        findsOneWidget,
+      );
       final readyButton = t.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Générer le plan'),
       );
