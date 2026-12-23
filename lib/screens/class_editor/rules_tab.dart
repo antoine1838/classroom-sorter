@@ -12,8 +12,8 @@ class _RulesTab extends StatelessWidget {
   ClassGroupOps get _ops => ClassGroupOps(cls, commit: state.touch);
 
   String _describe(Rule r, AppLocalizations l10n) {
-    final a = cls.studentById(r.studentAId)?.fullName ?? '?';
-    final b = cls.studentById(r.studentBId)?.fullName ?? '?';
+    final a = _nameOf(cls.studentById(r.studentAId), l10n);
+    final b = _nameOf(cls.studentById(r.studentBId), l10n);
     final base = switch (r.type) {
       RuleType.fixedSeat =>
         '$a → ${l10n.rowNumber((r.seatRow ?? 0) + 1)}, ${l10n.columnNumber((r.seatCol ?? 0) + 1)}',
@@ -227,7 +227,10 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
       for (final s in students)
         DropdownMenuItem(
           value: s.id,
-          child: Text(s.fullName, overflow: TextOverflow.ellipsis),
+          child: Text(
+            widget.l10n.studentName(s),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
     ];
 
@@ -398,7 +401,7 @@ class _RuleFormDialogState extends State<_RuleFormDialog> {
         RuleConflict.farApart => widget.l10n.seatsTooFarApart,
         RuleConflict.tooClose => widget.l10n.seatsNextToEachOther,
         RuleConflict.seatTaken => widget.l10n.seatAlreadyImposed(
-          widget.cls.studentById(found.other.studentAId)?.fullName ?? '?',
+          _nameOf(widget.cls.studentById(found.other.studentAId), widget.l10n),
         ),
       });
       return;

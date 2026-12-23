@@ -168,7 +168,11 @@ class PlanHistoryScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     var message = l10n.archiveRestored;
     try {
-      state.restorePlanSnapshot(classGroup, snapshot);
+      state.restorePlanSnapshot(
+        classGroup,
+        snapshot,
+        AppLocalizations.of(context)!,
+      );
     } catch (_) {
       message = l10n.damagedArchive;
     }

@@ -464,7 +464,9 @@ mixin _StudentsMatrixMixin<T extends StatefulWidget> on State<T> {
       // texte et de l'icône de note lus séparément.
       child: Semantics(
         button: true,
-        label: s.notes.isEmpty ? s.fullName : '${s.fullName}, ${s.notes}',
+        label: s.notes.isEmpty
+            ? _l10n(context).studentName(s)
+            : '${_l10n(context).studentName(s)}, ${s.notes}',
         hint: _l10n(context).editStudentHint,
         onTap: edit,
         child: ExcludeSemantics(
@@ -476,7 +478,7 @@ mixin _StudentsMatrixMixin<T extends StatefulWidget> on State<T> {
                 children: [
                   Expanded(
                     child: Text(
-                      s.fullName,
+                      _l10n(context).studentName(s),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13),
                     ),
@@ -738,7 +740,11 @@ class _StudentsTabCompactState extends State<_StudentsTabCompact>
       // sans dire de quel élève ni de quel champ il s'agit.
       child: Semantics(
         button: true,
-        label: l10n.studentAttributeCell(s.fullName, field.label, value.label),
+        label: l10n.studentAttributeCell(
+          l10n.studentName(s),
+          field.label,
+          value.label,
+        ),
         hint: l10n.attributeCycleHint,
         onTap: cycle,
         child: ExcludeSemantics(
@@ -962,7 +968,7 @@ class _StudentsTabCompleteState extends State<_StudentsTabComplete>
               'completeCell_${field.id}_${field.values[k].id}_${s.id}',
             ),
             label: _l10n(context).studentAttributeCell(
-              s.fullName,
+              _l10n(context).studentName(s),
               field.label,
               field.values[k].label,
             ),
@@ -1058,7 +1064,9 @@ class _StudentFormDialogState extends State<_StudentFormDialog> {
       context: context,
       builder: (_) => AlertDialog(
         title: Text(l10n.deleteStudentTitle),
-        content: Text(l10n.deleteStudentDescription(widget.initial.fullName)),
+        content: Text(
+          l10n.deleteStudentDescription(l10n.studentName(widget.initial)),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

@@ -15,6 +15,8 @@ import 'package:plandeclasse/models/room.dart';
 import 'package:plandeclasse/models/saved_room.dart';
 import 'package:plandeclasse/screens/home_screen.dart';
 
+final fr = lookupAppLocalizations(const Locale('fr'));
+
 const _classesKey = 'plandeclasse_classes_v1';
 const _roomsKey = 'plandeclasse_saved_rooms_v1';
 const _tutorialSeenKey = 'plandeclasse_tutorial_seen_v1';
@@ -133,7 +135,7 @@ void main() {
       final state = AppState();
       await state.init();
 
-      state.addClass('Nouvelle classe');
+      state.addClass('Nouvelle classe', fr);
       await state.flushPendingSaves();
       final prefs = await SharedPreferences.getInstance();
 

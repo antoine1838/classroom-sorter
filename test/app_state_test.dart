@@ -11,6 +11,9 @@ import 'package:plandeclasse/data/repository.dart';
 import 'package:plandeclasse/models/classroom.dart';
 import 'package:plandeclasse/models/room.dart';
 import 'package:plandeclasse/models/student.dart';
+import 'package:plandeclasse/l10n/generated/app_localizations.dart';
+
+final fr = lookupAppLocalizations(const Locale('fr'));
 
 class _BlockingRepository extends Repository {
   final firstSaveMayFinish = Completer<void>();
@@ -135,9 +138,9 @@ void main() {
       final state = AppState(repository: repo);
       await state.init();
 
-      state.addClass('5ème A');
-      state.addClass('5ème B');
-      state.addClass('5ème C');
+      state.addClass('5ème A', fr);
+      state.addClass('5ème B', fr);
+      state.addClass('5ème C', fr);
 
       expect(repo.snapshots, [
         ['5ème A'],
@@ -158,7 +161,7 @@ void main() {
     final state = AppState(repository: repo);
     await state.init();
 
-    state.addClass('5ème A');
+    state.addClass('5ème A', fr);
     await state.flushPendingSaves();
 
     expect(state.persistenceMessage, contains('sauvegarde locale a échoué'));
@@ -181,7 +184,7 @@ void main() {
     final state = AppState(repository: repo);
     await state.init();
 
-    state.addClass('5ème A');
+    state.addClass('5ème A', fr);
     await state.flushPendingSaves();
     expect(state.persistenceMessageIsError, isTrue);
     expect(
@@ -225,7 +228,7 @@ void main() {
       await state.flushPendingSaves();
       expect(state.persistenceMessageIsError, isTrue);
 
-      state.addClass('5ème A');
+      state.addClass('5ème A', fr);
       await state.flushPendingSaves();
 
       expect((await Repository().load()).single.name, '5ème A');
@@ -266,7 +269,7 @@ void main() {
   test('archiver puis restaurer crée une classe indépendante', () async {
     final state = AppState();
     await state.init();
-    final source = state.addClass('6ème B')
+    final source = state.addClass('6ème B', fr)
       ..students.add(Student(id: 'lea', firstName: 'Léa'))
       ..assignment[Room.keyOf(0, 0)] = 'lea';
     state.touch();
@@ -275,7 +278,7 @@ void main() {
     source.students.first.firstName = 'Modifiée';
     source.assignment.clear();
 
-    final restored = state.restorePlanSnapshot(source, snapshot);
+    final restored = state.restorePlanSnapshot(source, snapshot, fr);
 
     expect(state.classes, hasLength(2));
     expect(restored.name, '6ème B — Septembre (copie)');
@@ -290,9 +293,10 @@ void main() {
   test('importer une classe ne réutilise pas son identifiant', () async {
     final state = AppState();
     await state.init();
-    state.addClass('Existante');
+    state.addClass('Existante', fr);
     final imported = state.importClass(
       ClassGroup(id: 'externe', name: '6ème B'),
+      fr,
     );
 
     expect(imported.id, isNot('externe'));
@@ -303,17 +307,18 @@ void main() {
   test('les copies restaurées et importées reçoivent un nom unique', () async {
     final state = AppState();
     await state.init();
-    final source = state.addClass('6ème B');
+    final source = state.addClass('6ème B', fr);
     final snapshot = state.archivePlan(source, 'Septembre');
 
-    state.addClass('6ème B — Septembre (copie)');
-    state.addClass('6ème B — Septembre (copie) 2');
-    final restored = state.restorePlanSnapshot(source, snapshot);
+    state.addClass('6ème B — Septembre (copie)', fr);
+    state.addClass('6ème B — Septembre (copie) 2', fr);
+    final restored = state.restorePlanSnapshot(source, snapshot, fr);
 
-    state.addClass('5ème A (importée)');
-    state.addClass('5ème A (importée) 2');
+    state.addClass('5ème A (importée)', fr);
+    state.addClass('5ème A (importée) 2', fr);
     final imported = state.importClass(
       ClassGroup(id: 'external', name: '5ème A'),
+      fr,
     );
 
     expect(restored.name, '6ème B — Septembre (copie) 3');

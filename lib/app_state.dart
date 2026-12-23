@@ -20,6 +20,7 @@ import 'models/plan_snapshot.dart';
 import 'models/room.dart';
 import 'models/saved_room.dart';
 import 'models/student.dart' show GenderColorPalette;
+import 'l10n/generated/app_localizations.dart';
 
 /// Classe d'exemple prête à l'emploi, pour découvrir l'appli ou refaire des
 /// captures d'écran sans ressaisir des données à la main.
@@ -245,10 +246,12 @@ class AppState extends ChangeNotifier {
     _startPersistence();
   }
 
-  ClassGroup addClass(String name) {
+  /// Les noms générés viennent de [l10n] : ils suivent la langue de
+  /// l'interface au moment où la classe est créée.
+  ClassGroup addClass(String name, AppLocalizations l10n) {
     final c = ClassGroup(
       id: newId(),
-      name: name.trim().isEmpty ? 'Nouvelle classe' : name.trim(),
+      name: name.trim().isEmpty ? l10n.newClass : name.trim(),
     );
     classes.add(c);
     touch();
@@ -302,10 +305,14 @@ class AppState extends ChangeNotifier {
 
   /// Restaure un instantané dans une nouvelle classe, sans toucher à la classe
   /// qui porte l'archive ni à l'archive elle-même.
-  ClassGroup restorePlanSnapshot(ClassGroup source, PlanSnapshot snapshot) {
+  ClassGroup restorePlanSnapshot(
+    ClassGroup source,
+    PlanSnapshot snapshot,
+    AppLocalizations l10n,
+  ) {
     final restored = snapshot.toClassGroup(
       id: newId(),
-      name: _restoredClassName(source.name, snapshot.label),
+      name: _restoredClassName(source.name, snapshot.label, l10n),
     );
     classes.add(restored);
     touch();
@@ -313,10 +320,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Ajoute une classe importée sans réutiliser son identifiant local.
-  ClassGroup importClass(ClassGroup source) {
-    final base = source.name.trim().isEmpty ? 'Classe importée' : source.name;
+  ClassGroup importClass(ClassGroup source, AppLocalizations l10n) {
+    final base = source.name.trim().isEmpty ? l10n.importedClass : source.name;
     final imported = ClassGroup.fromJson(source.toJson())
-      ..name = _uniqueClassName('$base (importée)');
+      ..name = _uniqueClassName(l10n.importedName(base));
     // [id] est final : on recrée donc l'objet en remplaçant uniquement son id.
     final data = imported.toJson()..['id'] = newId();
     final copy = ClassGroup.fromJson(data);
@@ -344,10 +351,14 @@ class AppState extends ChangeNotifier {
     touch();
   }
 
-  String _restoredClassName(String sourceName, String snapshotLabel) {
-    final base = snapshotLabel.isEmpty
-        ? '$sourceName (copie)'
-        : '$sourceName — $snapshotLabel (copie)';
+  String _restoredClassName(
+    String sourceName,
+    String snapshotLabel,
+    AppLocalizations l10n,
+  ) {
+    final base = l10n.copyName(
+      snapshotLabel.isEmpty ? sourceName : '$sourceName — $snapshotLabel',
+    );
     if (!classes.any((cls) => cls.name == base)) return base;
     var suffix = 2;
     while (classes.any((cls) => cls.name == '$base $suffix')) {

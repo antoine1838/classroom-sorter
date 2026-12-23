@@ -17,6 +17,7 @@ import '../engine/seating_engine.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/generated/app_localizations_fr.dart';
 import '../l10n/plan_issue_localizations.dart';
+import '../l10n/student_name.dart';
 import '../models/sort_key.dart';
 import '../models/classroom.dart';
 import '../models/room.dart';

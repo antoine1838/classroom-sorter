@@ -53,11 +53,9 @@ class Student {
     this.notes = '',
   });
 
-  /// Nom affichable, jamais vide.
-  String get fullName {
-    final n = '$firstName $lastName'.trim();
-    return n.isEmpty ? 'Élève sans nom' : n;
-  }
+  /// Prénom et nom, vide quand aucun n'est saisi : l'affichage passe par
+  /// `AppLocalizations.studentName`, qui le dit dans la langue de l'interface.
+  String get fullName => '$firstName $lastName'.trim();
 
   /// Initiales pour l'affichage compact sur une place.
   String get initials {
