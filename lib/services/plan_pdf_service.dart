@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../l10n/generated/app_localizations.dart';
+import '../l10n/student_name.dart';
 import '../models/classroom.dart';
 import '../models/room.dart';
 import '../models/student.dart';
@@ -425,7 +426,7 @@ class PlanPdfService {
         ? _attributeDetails(student, l10n)
         : '';
     final text = seatTextLayout(
-      name: student.fullName,
+      name: l10n.studentName(student),
       details: details,
       cellWidth: style.cellWidth,
       rowHeight: rowHeight,
@@ -460,7 +461,7 @@ class PlanPdfService {
                     mainAxisSize: pw.MainAxisSize.min,
                     children: [
                       pw.Text(
-                        student.fullName,
+                        l10n.studentName(student),
                         textAlign: pw.TextAlign.center,
                         style: pw.TextStyle(fontSize: text.nameSize),
                       ),

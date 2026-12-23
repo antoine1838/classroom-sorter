@@ -4,15 +4,19 @@ library;
 import '../engine/plan_issue.dart';
 import '../models/student.dart';
 import 'generated/app_localizations.dart';
+import 'student_name.dart';
 
 String localizedPlanIssue(
   PlanIssue issue,
   AppLocalizations l10n,
   Student? Function(String id) studentById,
 ) {
-  String nameAt(int index) => issue.studentIds.length > index
-      ? (studentById(issue.studentIds[index])?.fullName ?? '?')
-      : '?';
+  String nameAt(int index) {
+    final student = issue.studentIds.length > index
+        ? studentById(issue.studentIds[index])
+        : null;
+    return student == null ? '?' : l10n.studentName(student);
+  }
 
   return switch (issue.kind) {
     PlanIssueKind.fixedSeatMissing => l10n.planIssueFixedSeatMissing(nameAt(0)),

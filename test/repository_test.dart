@@ -1,6 +1,7 @@
 // Stockage local : ce qui est écrit doit se relire, et surtout des données
 // corrompues ou tronquées ne doivent jamais faire planter le démarrage.
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,9 @@ import 'package:plandeclasse/models/classroom.dart';
 import 'package:plandeclasse/models/room.dart';
 import 'package:plandeclasse/models/saved_room.dart';
 import 'package:plandeclasse/models/student.dart';
+import 'package:plandeclasse/l10n/generated/app_localizations.dart';
+
+final fr = lookupAppLocalizations(const Locale('fr'));
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -236,17 +240,17 @@ void main() {
       final state = AppState();
       await state.init();
 
-      final a = state.addClass('5ème A');
+      final a = state.addClass('5ème A', fr);
       expect(a.name, '5ème A');
 
-      final b = state.addClass('   ');
+      final b = state.addClass('   ', fr);
       expect(
         b.name,
         'Nouvelle classe',
         reason: 'un nom vide ne doit pas passer',
       );
 
-      final c = state.addClass('  6ème B  ');
+      final c = state.addClass('  6ème B  ', fr);
       expect(c.name, '6ème B', reason: 'les espaces sont rognés');
 
       expect(state.classes, hasLength(3));
@@ -256,7 +260,7 @@ void main() {
     test('les classes ajoutées survivent à un redémarrage', () async {
       final state = AppState();
       await state.init();
-      state.addClass('5ème A');
+      state.addClass('5ème A', fr);
 
       await state.flushPendingSaves();
 
@@ -268,8 +272,8 @@ void main() {
     test('deleteClass retire la classe et persiste', () async {
       final state = AppState();
       await state.init();
-      final a = state.addClass('5ème A');
-      state.addClass('6ème B');
+      final a = state.addClass('5ème A', fr);
+      state.addClass('6ème B', fr);
 
       state.deleteClass(a);
       await state.flushPendingSaves();
@@ -288,7 +292,7 @@ void main() {
       var notifications = 0;
       state.addListener(() => notifications++);
 
-      state.addClass('5ème A');
+      state.addClass('5ème A', fr);
       expect(notifications, 1);
 
       state.deleteClass(state.classes.first);

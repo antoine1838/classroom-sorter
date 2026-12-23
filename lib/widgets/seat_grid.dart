@@ -18,6 +18,7 @@ import '../engine/plan_issue.dart';
 import '../engine/seating_engine.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/plan_issue_localizations.dart';
+import '../l10n/student_name.dart';
 import '../models/classroom.dart';
 import '../models/room.dart';
 import '../models/student.dart';
@@ -1148,7 +1149,7 @@ class _PlanGridState extends State<PlanGrid> {
         ? ', ${l10n.keyboardMoveSelected}'
         : '';
     return l10n.studentSeatLabel(
-      student.fullName,
+      l10n.studentName(student),
       position,
       _facingLabel(l10n, context.facing),
       _genderLabel(l10n, student.gender),
@@ -1194,7 +1195,7 @@ class _PlanGridState extends State<PlanGrid> {
     unawaited(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        l10n?.studentMoveStarted(student.fullName) ??
+        l10n?.studentMoveStarted(l10n.studentName(student)) ??
             '${student.fullName} sélectionné. Choisissez une place puis activez-la.',
         TextDirection.ltr,
       ),

@@ -13,6 +13,8 @@ import 'package:plandeclasse/models/student.dart';
 import 'package:plandeclasse/screens/settings_screen.dart';
 import 'package:plandeclasse/services/plan_file_service.dart';
 
+final fr = lookupAppLocalizations(const Locale('fr'));
+
 Future<AppState> _pump(WidgetTester tester) async {
   final state = AppState();
   await state.init();
@@ -263,7 +265,7 @@ void main() {
     );
     final state = AppState();
     await state.init();
-    state.addClass('6ème A');
+    state.addClass('6ème A', fr);
     state.addSavedRoom('Labo', state.classes.single.room);
     await state.flushPendingSaves();
     await t.pumpWidget(

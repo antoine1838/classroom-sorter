@@ -21,12 +21,9 @@ void main() {
       expect(Student(id: '1', lastName: 'Dupont').fullName, 'Dupont');
     });
 
-    test('fullName n\'est jamais vide', () {
-      expect(Student(id: '1').fullName, 'Élève sans nom');
-      expect(
-        Student(id: '1', firstName: '  ', lastName: '  ').fullName,
-        'Élève sans nom',
-      );
+    test('fullName est vide sans prénom ni nom', () {
+      expect(Student(id: '1').fullName, '');
+      expect(Student(id: '1', firstName: '  ', lastName: '  ').fullName, '');
     });
 
     test('initials prend la première lettre de chaque nom, en majuscules', () {

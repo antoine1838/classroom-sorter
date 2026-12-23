@@ -17,6 +17,9 @@ import 'package:plandeclasse/data/repository.dart';
 import 'package:plandeclasse/desktop_window.dart';
 import 'package:plandeclasse/main.dart';
 import 'package:plandeclasse/models/classroom.dart';
+import 'package:plandeclasse/l10n/generated/app_localizations.dart';
+
+final fr = lookupAppLocalizations(const Locale('fr'));
 
 typedef _Bounds = ({double x, double y, double width, double height});
 
@@ -193,7 +196,7 @@ void main() {
       await tester.pump();
       expect(await windowManager.isPreventClose(), isTrue);
 
-      state.addClass('6ème A');
+      state.addClass('6ème A', fr);
       await tester.runAsync(() => repository.saveStarted.future);
 
       windowManager.listeners.single.onWindowClose();
@@ -229,7 +232,7 @@ void main() {
         await tester.pumpWidget(ClassroomSortApp(debugState: state));
         await tester.pump();
 
-        state.addClass('6ème A');
+        state.addClass('6ème A', fr);
         await tester.runAsync(() => repository.saveStarted.future);
 
         windowManager.listeners.single.onWindowClose();
@@ -392,7 +395,7 @@ void main() {
 
       await tester.pumpWidget(ClassroomSortApp(debugState: state));
       await tester.pump();
-      state.addClass('6ème A');
+      state.addClass('6ème A', fr);
       await tester.runAsync(state.flushPendingSaves);
       await tester.pump();
 

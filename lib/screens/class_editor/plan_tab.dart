@@ -598,7 +598,7 @@ class _PlanTabState extends State<_PlanTab> with AutomaticKeepAliveClientMixin {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  student.fullName,
+                  l10n.studentName(student),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
@@ -683,7 +683,7 @@ class _PlanTabState extends State<_PlanTab> with AutomaticKeepAliveClientMixin {
                     child: Text(
                       l10n.unplacedStudents(
                         unplaced
-                            .map((id) => cls.studentById(id)?.fullName ?? '?')
+                            .map((id) => _nameOf(cls.studentById(id), l10n))
                             .join(', '),
                       ),
                       style: const TextStyle(fontSize: 12),
@@ -821,3 +821,7 @@ class _ReportLine extends StatelessWidget {
     );
   }
 }
+
+/// Le nom à afficher, « ? » pour un élève introuvable.
+String _nameOf(Student? student, AppLocalizations l10n) =>
+    student == null ? '?' : l10n.studentName(student);

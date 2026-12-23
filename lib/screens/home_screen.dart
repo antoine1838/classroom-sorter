@@ -397,7 +397,7 @@ class HomeScreen extends StatelessWidget {
       if (imported.isBackup) {
         state.restoreBackup(imported.classes, imported.savedRooms);
       } else {
-        state.importClass(imported.classes.single);
+        state.importClass(imported.classes.single, l10n);
       }
       // Un fichier nettoyé à la lecture le dit : sans cela, des places ou des
       // règles disparaîtraient sans que personne sache pourquoi.
@@ -434,7 +434,8 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     if (name == null) return;
-    final c = state.addClass(name);
+    if (!context.mounted) return;
+    final c = state.addClass(name, AppLocalizations.of(context)!);
 
     if (context.mounted) {
       // Salle neuve, aucun plan à perdre : la disposition est proposée tout
