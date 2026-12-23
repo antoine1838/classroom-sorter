@@ -228,6 +228,7 @@
   "@problemsCount": {"placeholders": {"count": {}}},
   "improvementsCount": "{count} à améliorer",
   "@improvementsCount": {"placeholders": {"count": {}}},
+  "generationOutdated": "La classe a changé pendant le calcul : le plan n’a pas été appliqué. Relancez la génération.",
   "generationFailed": "La génération du plan a échoué. Réessayez.",
   "constraintsNotMet": "{count, plural, one{{count} contrainte non respectée} other{{count} contraintes non respectées}}",
   "@constraintsNotMet": {"placeholders": {"count": {}}},

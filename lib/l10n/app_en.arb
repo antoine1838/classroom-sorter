@@ -228,6 +228,7 @@
   "@problemsCount": {"placeholders": {"count": {}}},
   "improvementsCount": "{count} to improve",
   "@improvementsCount": {"placeholders": {"count": {}}},
+  "generationOutdated": "The class changed while the plan was being computed, so it was not applied. Generate it again.",
   "generationFailed": "Seating-plan generation failed. Try again.",
   "constraintsNotMet": "{count, plural, one{{count} constraint not met} other{{count} constraints not met}}",
   "@constraintsNotMet": {"placeholders": {"count": {}}},
