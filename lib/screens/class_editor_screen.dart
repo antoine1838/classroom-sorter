@@ -114,6 +114,7 @@ bool _tabLabelsFit(BuildContext context, double width) {
     final painter = TextPainter(
       text: TextSpan(text: tab.label, style: style),
       textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
     widest = max(widest, painter.width);
@@ -240,6 +241,7 @@ double _labelledWidth(BuildContext context, String label) {
   final painter = TextPainter(
     text: TextSpan(text: label, style: Theme.of(context).textTheme.labelLarge),
     textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
   )..layout();
   return painter.width + _kButtonOverhead;
