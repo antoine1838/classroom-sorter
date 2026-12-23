@@ -199,11 +199,19 @@ class ClassGroup {
       j,
       snapshots: decodedSnapshots.snapshots,
     );
+    // Les règles d'un type inconnu n'ont pas été lues : elles comptent parmi
+    // les retraits annoncés.
+    final unknownRules =
+        ((j['rules'] ?? const <dynamic>[]) as List).length -
+        classGroup.rules.length;
     return (
       classGroup: classGroup,
       cleanup:
           classGroup._dropDanglingReferences() +
-          DataCleanup(snapshotsRemoved: decodedSnapshots.removed),
+          DataCleanup(
+            rulesRemoved: unknownRules,
+            snapshotsRemoved: decodedSnapshots.removed,
+          ),
     );
   }
 
@@ -244,7 +252,8 @@ class ClassGroup {
         .map((e) => Student.fromJson(e as Map<String, dynamic>))
         .toList(),
     rules: ((j['rules'] ?? const <dynamic>[]) as List)
-        .map((e) => Rule.fromJson(e as Map<String, dynamic>))
+        .map((e) => Rule.tryFromJson(e as Map<String, dynamic>))
+        .nonNulls
         .toList(),
     balance: BalanceSettings.fromJson(
       (j['balance'] ?? const <String, dynamic>{}) as Map<String, dynamic>,

@@ -168,17 +168,20 @@ class Rule {
     'hard': hard,
   };
 
-  factory Rule.fromJson(Map<String, dynamic> j) => Rule(
-    id: j['id'] as String,
-    type: RuleType.values.firstWhere(
-      (t) => t.name == j['type'],
-      orElse: () => RuleType.separate,
-    ),
-    studentAId: j['studentAId'] as String,
-    studentBId: j['studentBId'] as String?,
-    seatRow: j['seatRow'] as int?,
-    seatCol: j['seatCol'] as int?,
-    frontRows: (j['frontRows'] ?? 1) as int,
-    hard: (j['hard'] ?? true) as bool,
-  );
+  /// `null` pour un type inconnu, venu d'une version plus récente : deviner
+  /// produirait une règle fausse, souvent obligatoire.
+  static Rule? tryFromJson(Map<String, dynamic> j) {
+    final type = RuleType.values.where((t) => t.name == j['type']).firstOrNull;
+    if (type == null) return null;
+    return Rule(
+      id: j['id'] as String,
+      type: type,
+      studentAId: j['studentAId'] as String,
+      studentBId: j['studentBId'] as String?,
+      seatRow: j['seatRow'] as int?,
+      seatCol: j['seatCol'] as int?,
+      frontRows: (j['frontRows'] ?? 1) as int,
+      hard: (j['hard'] ?? true) as bool,
+    );
+  }
 }
